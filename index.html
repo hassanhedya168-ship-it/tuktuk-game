@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050a24">
+<title>التوك توك الطاير</title>
+
+<!-- مكتبة تليجرام الرسمية للتطبيقات المصغرة -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;900&display=swap" rel="stylesheet">
+
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#02040f;
+    font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:#fff;overscroll-behavior:none;touch-action:none}
+  #app{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;overflow:hidden;background:#050a24}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+  /* ===== HUD ===== */
+  #hudBtns{position:absolute;top:0;left:0;right:0;z-index:8;display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 0;pointer-events:none}
+  .ui-btn{pointer-events:auto;border:1px solid rgba(255,210,63,.55);background:rgba(10,18,56,.72);color:#ffe28a;
+    font:700 12px 'Tajawal',sans-serif;padding:7px 11px;border-radius:999px;cursor:pointer;
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ui-btn:active{transform:scale(.95)}
+  #radioBtn{max-width:62%}
+  #vibeBtn.off{opacity:.55;text-decoration:line-through}
+
+  #scoreBox{position:absolute;top:calc(env(safe-area-inset-top,0px) + 50px);left:0;right:0;z-index:3;text-align:center;pointer-events:none;display:none}
+  #scoreBox.show{display:block}
+  #score{font-size:64px;font-weight:900;line-height:1;color:#fff;text-shadow:0 0 14px rgba(255,210,63,.8),0 4px 0 rgba(0,0,0,.35)}
+  #meta{margin-top:4px;font-size:14px;font-weight:700;color:#cfe0ff;display:flex;justify-content:center;gap:14px;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+  #levelPop{position:absolute;top:34%;left:0;right:0;text-align:center;z-index:3;font-size:34px;font-weight:900;color:#2bff88;
+    text-shadow:0 0 16px rgba(43,255,136,.8);opacity:0;pointer-events:none}
+  #levelPop.go{animation:lvl 1.4s ease-out}
+  @keyframes lvl{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-30px) scale(1)}}
+
+  /* ===== الشاشات ===== */
+  .overlay{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;overflow-y:auto;
+    padding:calc(env(safe-area-inset-top,0px) + 52px) 16px 16px;background:rgba(4,8,30,.62);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);touch-action:pan-y}
+  .overlay.show{display:flex}
+  .inner{margin:auto;width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+  h1{margin:0;font-size:36px;font-weight:900;color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.65),0 4px 0 rgba(0,0,0,.4);line-height:1.15}
+  .sub{font-size:14px;color:#cfe0ff;margin:0;max-width:320px;line-height:1.6}
+  .chip{background:rgba(10,18,56,.75);border:1px solid rgba(255,210,63,.4);border-radius:999px;padding:6px 16px;font-size:14px;font-weight:700;color:#ffe28a}
+  .btn{border:0;cursor:pointer;font:900 18px 'Tajawal',sans-serif;color:#fff;padding:14px 22px;border-radius:18px;width:100%;max-width:340px;
+    box-shadow:0 5px 0 rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.35);transition:transform .08s;line-height:1.35}
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .btn:disabled{opacity:.6}
+  .btn-go{background:linear-gradient(135deg,#22c55e,#16a34a);font-size:22px}
+  .btn-ad{background:linear-gradient(135deg,#ffcf3f 0%,#f59e0b 35%,#a855f7 100%);text-shadow:0 2px 3px rgba(0,0,0,.45);font-size:16px}
+  .btn-gold{background:linear-gradient(135deg,#fde047,#f59e0b);color:#3b2300;font-size:16px}
+  .btn-sec{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.3);font-size:15px;padding:11px 16px}
+  .row2{display:flex;gap:10px;width:100%;max-width:340px}
+  .row2 .btn{flex:1;font-size:15px;padding:12px 8px;position:relative}
+  .pulse{animation:pulse 1.2s infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+  .dot{position:absolute;top:-5px;left:-5px;background:#ef4444;color:#fff;border-radius:999px;font-size:11px;padding:2px 7px;display:none}
+  .panel{background:rgba(10,18,56,.75);border:1px solid rgba(255,210,63,.4);border-radius:18px;padding:10px 24px;min-width:240px}
+  .panel .big{font-size:42px;font-weight:900;color:#fff;line-height:1.1}
+  .panel .row{display:flex;justify-content:space-between;gap:18px;font-size:14px;color:#cfe0ff;margin-top:5px;font-weight:700}
+  #newBest{color:#2bff88;font-weight:900;font-size:15px;display:none}
+  #claimBox{display:flex;flex-direction:column;gap:8px;width:100%;align-items:center}
+  #claimedMsg{display:none;color:#2bff88;font-weight:900;font-size:15px}
+  #tukPreview{width:130px;height:88px}
+
+  /* الوقود */
+  .fuelwrap{font-size:14px;font-weight:700;color:#cfe0ff;display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+  .fuelbar i{display:inline-block;width:18px;height:24px;border-radius:5px;background:rgba(255,255,255,.12);margin:0 2px;border:1px solid rgba(255,255,255,.3)}
+  .fuelbar i.on{background:linear-gradient(#ffe066,#f59e0b);border-color:#ffd23f;box-shadow:0 0 8px rgba(255,200,0,.5)}
+  .fuelTimer{font-size:12px;color:#9fb0d9}
+
+  /* الصندوق */
+  #boxIcon{font-size:88px;line-height:1;filter:drop-shadow(0 0 18px rgba(255,210,63,.6))}
+  #boxIcon.shake{animation:shk .7s}
+  @keyframes shk{0%,100%{transform:rotate(0)}15%{transform:rotate(-14deg) scale(1.1)}30%{transform:rotate(12deg) scale(1.15)}45%{transform:rotate(-10deg)}60%{transform:rotate(8deg) scale(1.2)}80%{transform:rotate(-4deg)}}
+  #boxResult{font-size:26px;font-weight:900;color:#ffd23f;min-height:34px}
+
+  /* المتجر */
+  #shopGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+  .card{background:rgba(10,18,56,.8);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center}
+  .card.eq{border-color:#2bff88;box-shadow:0 0 12px rgba(43,255,136,.35)}
+  .card.leg{border-color:#ffd23f}
+  .card canvas{width:100%;height:auto;background:rgba(255,255,255,.04);border-radius:10px}
+  .card .nm{font-weight:900;font-size:14px}
+  .card .tag{font-size:11px;color:#ffd23f}
+  .card .btn{max-width:none;font-size:12px;padding:9px 6px;border-radius:12px}
+
+  /* الدعوات */
+  .linkbox{width:100%;background:rgba(0,0,0,.35);border:1px dashed rgba(255,210,63,.6);border-radius:12px;padding:10px;font-size:12px;color:#ffe28a;
+    direction:ltr;word-break:break-all;text-align:left;-webkit-user-select:text;user-select:text}
+  .stats{display:flex;gap:10px;width:100%}
+  .stats div{flex:1;background:rgba(10,18,56,.8);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 4px;font-size:12px;color:#cfe0ff}
+  .stats b{display:block;font-size:22px;color:#ffd23f}
+  .warn{font-size:12px;color:#fca5a5;line-height:1.5;display:none}
+  /* v4: السلسلة اليومية / المهام / الإشعارات */
+  .row3{display:flex;gap:8px;width:100%;max-width:340px}
+  .row3 .btn{flex:1;font-size:13px;padding:11px 4px;position:relative;border-radius:14px}
+  .dot.on{display:block}
+  .chip.happy{background:linear-gradient(135deg,rgba(34,197,94,.35),rgba(250,204,21,.3));border-color:#2bff88;color:#eaffd0;animation:pulse 1.6s infinite}
+  #streakGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+  .day{background:rgba(10,18,56,.8);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 2px;font-size:12px;color:#cfe0ff;display:flex;flex-direction:column;gap:2px;align-items:center}
+  .day b{font-size:16px;color:#ffd23f}
+  .day.d7{grid-column:span 2;border-color:#ffd23f;background:linear-gradient(135deg,rgba(124,58,237,.45),rgba(245,179,1,.25))}
+  .day.done{opacity:.55;border-color:#2bff88}
+  .day.cur{border-color:#ffd23f;box-shadow:0 0 14px rgba(255,210,63,.6);transform:scale(1.05)}
+  #questList{width:100%;display:flex;flex-direction:column;gap:8px}
+  .q{background:rgba(10,18,56,.8);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px;text-align:right;display:flex;flex-direction:column;gap:6px}
+  .q.ok{border-color:#2bff88}
+  .q .t{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}
+  .q .t span{color:#ffd23f;white-space:nowrap}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#facc15);border-radius:99px}
+  .q .acts{display:flex;gap:6px}
+  .q .acts .btn{font-size:12px;padding:8px 6px;border-radius:10px;max-width:none;flex:1}
+  .q .done{font-size:12px;color:#2bff88;font-weight:700}
+  #notifList{width:100%;display:flex;flex-direction:column;gap:8px}
+  .nt{background:rgba(10,18,56,.8);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px;text-align:right;display:flex;flex-direction:column;gap:5px}
+  .nt .h{display:flex;justify-content:space-between;font-weight:900;font-size:14px}
+  .nt .h small{color:#9fb0d9;font-weight:700;font-size:11px}
+  .nt .m{font-size:13px;color:#e5edff;line-height:1.55;background:rgba(0,0,0,.28);border-radius:10px;padding:8px}
+  .nt .acts{display:flex;gap:6px}
+  .nt .acts .btn{font-size:12px;padding:8px 6px;border-radius:10px;max-width:none;flex:1}
+  #pushBanner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translate(-50%,-140%);z-index:30;width:calc(100% - 20px);max-width:440px;
+    background:rgba(24,30,60,.97);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;
+    transition:transform .35s;box-shadow:0 8px 28px rgba(0,0,0,.5);text-align:right}
+  #pushBanner.show{transform:translate(-50%,0)}
+  #pushBanner b{font-size:13px;color:#ffd23f}
+  #pushBanner span{font-size:13px;color:#fff;line-height:1.5}
+  #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);transform:translateX(-50%);z-index:20;
+    background:rgba(0,0,0,.88);color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;font-weight:700;display:none;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hudBtns">
+    <button class="ui-btn" id="radioBtn" type="button">📻 راديو التوك توك</button>
+    <button class="ui-btn" id="vibeBtn" type="button">📳 الاهتزاز</button>
+  </div>
+
+  <div id="scoreBox">
+    <div id="score">0</div>
+    <div id="meta"><span>🏆 الأفضل: <b id="bestHud">0</b></span><span>🪙 <b id="coinsHud">0</b></span><span>⭐ مستوى <b id="lvlHud">1</b></span></div>
+  </div>
+  <div id="levelPop">مستوى جديد!</div>
+
+  <!-- ========== شاشة البداية ========== -->
+  <div class="overlay show" id="startScreen"><div class="inner">
+    <div class="chip">💰 رصيدك: <b class="balVal">0</b> 🪙</div>
+    <div class="chip happy" id="happyChip" style="display:none">🍀 ساعة الحظ شغالة! أرباح الإعلانات ×<span class="hmTxt">2</span><span id="happyLeft"></span></div>
+    <h1>التوك توك<br>الطاير 🛺</h1>
+    <canvas id="tukPreview" width="260" height="176"></canvas>
+    <div class="fuelwrap">⛽ <span class="fuelbar"></span><span class="fuelTimer"></span></div>
+    <button class="btn btn-go" id="startBtn" type="button">🚀 انطلق يا معلم!</button>
+    <button class="btn btn-gold" id="inviteBtn" type="button">👥 ادعُ أصدقاءك (+100 عملة)</button>
+    <div class="row2">
+      <button class="btn btn-sec" id="shopBtn" type="button">🛍️ المتجر</button>
+      <button class="btn btn-sec" id="boxBtn" type="button">🎁 صندوق اليوم<span class="dot" id="boxDot">مجاني</span></button>
+    </div>
+    <div class="row3">
+      <button class="btn btn-sec" id="streakBtn" type="button">📅 المكافأة اليومية<span class="dot" id="streakDot">جاهزة</span></button>
+      <button class="btn btn-sec" id="questBtn" type="button">📋 المهام <span id="questCnt">0/4</span><span class="dot" id="questDot">0</span></button>
+      <button class="btn btn-sec" id="notifBtn" type="button">🔔 التنبيهات</button>
+    </div>
+  </div></div>
+
+  <!-- ========== شاشة الخسارة ========== -->
+  <div class="overlay" id="overScreen"><div class="inner">
+    <h1 style="font-size:28px">💥 خبطت يا معلم!</h1>
+    <div class="panel">
+      <div class="big" id="finalScore">0</div>
+      <div class="row"><span>🏆 أعلى نتيجة</span><b id="finalBest">0</b></div>
+      <div class="row"><span>🪙 عملات الدور</span><b id="finalRunCoins">0</b></div>
+      <div class="row"><span>💰 رصيدك</span><b id="finalCoins">0</b></div>
+      <div id="newBest">🎉 رقم قياسي جديد!</div>
+    </div>
+
+    <!-- نظام مضاعفة العملات 2x -->
+    <div id="claimBox">
+      <button class="btn btn-sec" id="claimBtn" type="button">استلم العملات العادية (+<span id="cN">0</span> 🪙)</button>
+      <button class="btn btn-gold pulse" id="doubleBtn" type="button">🎬 شاهد إعلان وضاعف أرباحك (<span id="mulTxt">2</span>x) ← +<span id="cN2">0</span> 🪙</button>
+    </div>
+    <div id="claimedMsg"></div>
+
+    <!-- نظام الاستكمال الذكي -->
+    <button class="btn btn-ad" id="adBtn" type="button">🎬 شاهد إعلان وأكمل الدور من نفس النقطة</button>
+
+    <div class="row2">
+      <button class="btn btn-sec" id="restartBtn" type="button">🔄 العب من الأول</button>
+      <button class="btn btn-sec" id="menuBtn" type="button">🏠 القائمة</button>
+    </div>
+    <div class="fuelwrap">⛽ <span class="fuelbar"></span></div>
+  </div></div>
+
+  <!-- ========== المتجر ========== -->
+  <div class="overlay" id="shopScreen"><div class="inner">
+    <h1 style="font-size:28px">🛍️ متجر التوك توك</h1>
+    <div class="chip">💰 رصيدك: <b class="balVal">0</b> 🪙</div>
+    <div class="chip" id="discChip" style="display:none">🏷️ خصم <b id="discVal">0</b>% على أول شكل تشتريه</div>
+    <div id="shopGrid"></div>
+    <button class="btn btn-sec" id="shopCloseBtn" type="button">↩️ رجوع</button>
+  </div></div>
+
+  <!-- ========== صندوق اليوم ========== -->
+  <div class="overlay" id="boxScreen"><div class="inner">
+    <h1 style="font-size:30px">🎁 صندوق الحظ</h1>
+    <div id="boxIcon">🎁</div>
+    <div id="boxResult"></div>
+    <p class="sub" id="boxInfo"></p>
+    <button class="btn btn-go" id="boxOpenBtn" type="button">🎁 افتح الصندوق</button>
+    <button class="btn btn-sec" id="boxCloseBtn" type="button">↩️ رجوع</button>
+  </div></div>
+
+  <!-- ========== نافذة الدعوات ========== -->
+  <div class="overlay" id="refScreen"><div class="inner">
+    <h1 style="font-size:28px">👥 ادعُ أصدقاءك</h1>
+    <p class="sub">كل صديق جديد يدخل اللعبة من رابطك تاخد <b style="color:#ffd23f">+<span id="refRewardTxt">100</span> 🪙</b> وهو كمان ياخد <b style="color:#2bff88">+<span id="refWelcomeTxt">50</span> 🪙</b> هدية!</p>
+    <div class="linkbox" id="refLink"></div>
+    <div class="row2">
+      <button class="btn btn-go" id="refShareBtn" type="button">📤 مشاركة</button>
+      <button class="btn btn-sec" id="refCopyBtn" type="button">📋 نسخ الرابط</button>
+    </div>
+    <div class="stats"><div>الأصدقاء<b id="refCount">0</b></div><div>أرباح الدعوات<b id="refEarned">0 🪙</b></div></div>
+    <div class="warn" id="refWarn">⚠️ لسه ما كتبتش اسم البوت. عدّل BOT_USERNAME في أول السكربت.</div>
+    <button class="btn btn-sec" id="refDemoBtn" type="button" style="display:none">🧪 محاكاة نجاح دعوة (للتجربة فقط)</button>
+    <button class="btn btn-sec" id="refCloseBtn" type="button">↩️ رجوع</button>
+  </div></div>
+
+  <!-- ========== المكافأة اليومية المتسلسلة ========== -->
+  <div class="overlay" id="streakScreen"><div class="inner">
+    <h1 style="font-size:28px">📅 المكافأة اليومية</h1>
+    <p class="sub" id="streakMsg"></p>
+    <div id="streakGrid"></div>
+    <button class="btn btn-go" id="streakClaimBtn" type="button">🎁 استلم مكافأة اليوم</button>
+    <button class="btn btn-gold" id="streakDoubleBtn" type="button">🎬 شاهد إعلان وضاعف المكافأة</button>
+    <button class="btn btn-sec" id="streakCloseBtn" type="button">↩️ رجوع</button>
+  </div></div>
+
+  <!-- ========== المهام اليومية ========== -->
+  <div class="overlay" id="questScreen"><div class="inner">
+    <h1 style="font-size:28px">📋 مهام اليوم</h1>
+    <p class="sub">المهام بتتصفّر تلقائياً كل يوم الساعة 12 بالليل · باقي <b id="questLeft" style="color:#ffd23f">--:--</b></p>
+    <div id="questList"></div>
+    <button class="btn btn-sec" id="questCloseBtn" type="button">↩️ رجوع</button>
+  </div></div>
+
+  <!-- ========== التنبيهات (محاكاة) ========== -->
+  <div class="overlay" id="notifScreen"><div class="inner">
+    <h1 style="font-size:28px">🔔 التنبيهات</h1>
+    <p class="sub">دي نماذج للرسائل اللي البوت يقدر يبعتها للاعب. اضغط «معاينة» تشوفها زي إشعار حقيقي.</p>
+    <div class="chip happy" id="happyCard" style="display:none"></div>
+    <div id="notifList"></div>
+    <button class="btn btn-gold" id="happyTestBtn" type="button" style="display:none">🧪 فعّل ساعة الحظ الآن (تجربة)</button>
+    <button class="btn btn-sec" id="notifCloseBtn" type="button">↩️ رجوع</button>
+  </div></div>
+
+  <!-- ========== نفد الوقود ========== -->
+  <div class="overlay" id="fuelScreen"><div class="inner">
+    <h1 style="font-size:30px">⛽ الخزان فاضي!</h1>
+    <div class="fuelwrap"><span class="fuelbar"></span></div>
+    <p class="sub">البنزين الجاي بعد <b id="fuelCountdown" style="color:#ffd23f;font-size:20px">--:--</b><br>أو املأ الخزان دلوقتي وكمّل لعب!</p>
+    <button class="btn btn-ad" id="refuelBtn" type="button">⛽ شاهد إعلان لملء الخزان واللعب فوراً!</button>
+    <button class="btn btn-sec" id="waitBtn" type="button">⏳ هستنى شوية</button>
+  </div></div>
+</div>
+<div id="pushBanner"><b id="pushT"></b><span id="pushX"></span></div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   ⚙️ الإعدادات — عدّل من هنا
+   ===================================================================== */
+
+// 📢 ضع هنا رقم الـ Zone ID الخاص بإعلان Monetag (Rewarded Interstitial)
+// مثال: const MONETAG_ZONE_ID = '1234567';
+// - لو تركته فارغاً '' تعمل اللعبة بوضع تجريبي (Fallback): كل المكافآت تُمنح فوراً بدون إعلان.
+// - الكود يحمّل مكتبة Monetag تلقائياً: <script src="https://libtl.com/sdk.js" data-zone="ZONE_ID" data-sdk="show_ZONE_ID">
+// - لو لوحة Monetag أعطتك سكريبت بشكل مختلف، عدّل دالة loadMonetag() ودالة runAd() بالأسفل.
+const MONETAG_ZONE_ID = '';
+
+// 📢 الأنواع الثلاثة من Monetag (كلها اختيارية ما عدا الأول):
+// 1) MONETAG_ZONE_ID        ← Rewarded Interstitial (الأساسي — كل أزرار المكافآت).
+// 2) MONETAG_POPUP_ZONE_ID  ← Rewarded Popup (بديل لو الأول فشل). اتركه '' لو نفس الـ Zone ID الأساسي، أو اكتب Zone منفصل لو لوحتك أعطتك واحد.
+// 3) MONETAG_INAPP_ZONE_ID  ← In-App Interstitial (بين الأدوار). اتركه '' لو نفس الـ Zone ID الأساسي.
+const MONETAG_POPUP_ZONE_ID = '';
+const MONETAG_INAPP_ZONE_ID = '';
+const USE_POPUP_FALLBACK = true;   // لو الإعلان الأساسي فشل ← جرّب Rewarded Popup قبل ما تعتذر للاعب
+
+// 🛑 إعدادات In-App Interstitial (الحد الأقصى عشان ما يزعجش اللاعب). حسب وثائق Monetag بيظهر تلقائياً حسب الإعدادات دي:
+const INAPP_ENABLED = true;
+const INAPP_AFTER_RUNS = 2;        // ما يبدأ إلا بعد ما اللاعب يخلّص دورين (يتفعّل وهو على شاشة الخسارة)
+const INAPP_SETTINGS = {
+  frequency: 2,    // أقصى عدد إعلانات خلال فترة capping
+  capping: 0.5,    // الفترة بالساعات (0.5 = 30 دقيقة)
+  interval: 90,    // أقل فاصل بين إعلانين بالثواني
+  timeout: 20,     // انتظار بالثواني قبل أول إعلان
+  everyPage: false
+};
+
+// 📻 راديو التوك توك — 5 مسارات
+// 🎵 استبدل كل رابط url برابط MP3 مباشر الخاص بك، واكتب الاسم في name. (الروابط الحالية تجريبية فقط)
+const RADIO_TRACKS = [
+  { name: 'تراك 1', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' }, // ← ضع رابطك هنا
+  { name: 'تراك 2', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' }, // ← ضع رابطك هنا
+  { name: 'تراك 3', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' }, // ← ضع رابطك هنا
+  { name: 'تراك 4', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' }, // ← ضع رابطك هنا
+  { name: 'تراك 5', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3' }  // ← ضع رابطك هنا
+];
+
+// ⛽ نظام الوقود
+const FUEL_MAX = 5;            // عدد المحاولات (الخزان)
+const FUEL_REGEN_MIN = 20;     // كل كام دقيقة تتعوض وحدة بنزين واحدة
+
+// 👥 نظام الدعوات (Referral)
+// ✏️ اكتب اسم البوت بتاعك بدون @ (مثال: 'TukTukFlyBot')
+const BOT_USERNAME = 'YOUR_BOT_USERNAME';
+// ✏️ لو عملت Mini App بـ Direct Link من BotFather اكتب الـ Short Name هنا (مثال: 'play').
+//    ساعتها الرابط هيبقى t.me/BOT/APP?startapp=ref_ID وده اللي بيفتح اللعبة مباشرة ويوصّل كود الدعوة للصديق.
+//    لو تركته فارغاً هيستخدم الشكل t.me/BOT?start=ref_ID (البوت لازم يستقبل الكود ويفتح اللعبة).
+const APP_SHORT_NAME = '';
+const REF_REWARD = 100;    // مكافأة الداعي لكل صديق جديد
+const REF_WELCOME = 50;    // هدية الصديق المدعو عند أول دخول
+// 🌐 (اختياري لكن مهم) رابط خادم يتحقق من الدعوات الحقيقية. بدونه لا يمكن للعبة معرفة أن صديقك دخل فعلاً.
+//    GET  REFERRAL_API?user=ID            ← يرجّع JSON: { "total": عدد الدعوات الناجحة }
+//    POST REFERRAL_API  {inviter, invitee} ← يسجّل الدعوة عند دخول الصديق
+const REFERRAL_API = '';
+// 🧪 وضع التجربة: يظهر زر "محاكاة نجاح دعوة" داخل النافذة. اجعله false قبل النشر!
+const REFERRAL_DEMO = true;
+
+// 🎬 الاستكمال بعد الخسارة: أقصى عدد مرات في الدور الواحد
+const MAX_CONTINUES = 2;
+
+// 🎁 مكافآت صندوق الحظ (t: coins عملات | fuel وقود إضافي | disc خصم % على المتجر — w: الاحتمال النسبي)
+const BOX_REWARDS = [
+  { t: 'coins', v: 25,  w: 24 }, { t: 'coins', v: 60,  w: 20 }, { t: 'coins', v: 120, w: 11 },
+  { t: 'coins', v: 300, w: 4  }, { t: 'coins', v: 500, w: 2  },
+  { t: 'fuel',  v: 1,   w: 15 }, { t: 'fuel',  v: 2,   w: 6  },
+  { t: 'disc',  v: 20,  w: 12 }, { t: 'disc',  v: 40,  w: 6  }
+];
+
+// 📅 المكافأة اليومية المتسلسلة: 7 أيام. اليوم 7 = شكل أسطوري مجاناً. لو فاتك يوم ترجع من اليوم 1.
+const STREAK_REWARDS = [
+  { c: 50 }, { c: 100 }, { c: 150 }, { c: 200 }, { c: 250 }, { c: 300 }, { c: 150, skin: 'royal' }
+];
+
+// 📋 المهام اليومية (id: coins/runs/score/share) — عدّل الأهداف والجوائز من هنا
+const QUESTS = [
+  { id: 'coins', txt: 'اجمع 100 عملة النهارده', goal: 100, reward: 60 },
+  { id: 'runs',  txt: 'العب 3 أدوار',           goal: 3,   reward: 40 },
+  { id: 'score', txt: 'وصّل لـ 10 نقاط في دور واحد', goal: 10, reward: 80 },
+  { id: 'share', txt: 'شارك اللعبة مع صديق',    goal: 1,   reward: 50 }
+];
+
+// 🍀 ساعة الحظ: كل يوم في الساعة دي (بتوقيت جهاز اللاعب) أرباح الإعلانات بتتضاعف أكتر (×HAPPY_MULT) لمدة ساعة
+const HAPPY_HOUR_START = 20;   // 20 = 8 مساءً
+const HAPPY_MULT = 2;
+const NOTIF_DEMO = true;       // 🧪 يظهر زر تفعيل ساعة الحظ للتجربة — اجعله false قبل النشر
+
+// 🔔 نماذج رسائل البوت (محاكاة). لإرسالها فعلياً لازم خادم/بوت يستخدم Bot API (sendMessage). {name} و{score} بيتبدّلوا.
+const NOTIFS = [
+  { icon: '🌅', title: 'صباح الفل',        when: 'كل يوم 8:00 صباحاً', text: '☀️ صباح الخير يا معلم! الخزان اتملّى ⛽ يلا نطير ونجمع دهب قبل الزحمة 🛺🪙' },
+  { icon: '🍀', title: 'ساعة الحظ',        when: 'كل يوم 8:00 مساءً',  text: '🍀 ساعة الحظ بدأت! أرباح الإعلانات ×2 لمدة ساعة واحدة بس. الحق قبل ما تخلص ⏰' },
+  { icon: '⚔️', title: 'تحدي صديق',        when: 'لما صديق يتخطى رقمك', text: '😏 {name} عدّى رقمك وجاب {score} نقطة! هتسيبه كده؟ ادخل ردّ عليه 🔥' },
+  { icon: '🔥', title: 'السلسلة هتضيع',     when: 'مساءً لو ما دخلتش',   text: '⚠️ سلسلة دخولك اليومية هتضيع النهارده! ادخل خد مكافأتك قبل ما تتصفّر 📅' },
+  { icon: '🎁', title: 'صندوقك جاهز',       when: 'كل يوم بعد منتصف الليل', text: '🎁 صندوق الحظ المجاني جاهز! افتحه وشوف إيه الجايزة (عملات / وقود / خصم) ✨' }
+];
+
+
+// 🛍️ أشكال التوك توك — عدّل الأسعار وعدد الإعلانات من هنا
+// how: { type:'free' } مجاني | { type:'coins', price } بالعملات | { type:'ads', n } عن طريق مشاهدة n إعلانات
+const SKINS = {
+  classic: { name: 'الكلاسيك', tag: 'مجاني', body: '#16a34a', nose: '#15803d', roof: '#ffd23f', stripe: '#ffd23f', win: '#bfe3ff',
+             beam: '255,240,150', trail: null, how: { type: 'free' } },
+  neon:    { name: 'نيون أزرق', tag: '⚡ نيون', body: '#0b3d91', nose: '#082a66', roof: '#22d3ee', stripe: '#22d3ee', win: '#a5f3fc', glow: '#22d3ee',
+             beam: '120,230,255', trail: ['#22d3ee', '#60a5fa'], how: { type: 'coins', price: 150 } },
+  fire:    { name: 'ناري', tag: '🔥 نادر', body: '#dc2626', nose: '#991b1b', roof: '#f97316', stripe: '#fde047', win: '#fde68a', glow: '#f97316',
+             beam: '255,170,80', trail: ['#f97316', '#fde047', '#ef4444'], how: { type: 'coins', price: 350 } },
+  gold:    { name: 'ذهبي أسطوري', tag: '👑 أسطوري', body: '#f5b301', nose: '#d99a00', roof: '#fff3b0', stripe: '#ffffff', win: '#fffbe6', glow: '#ffd23f',
+             beam: '255,230,120', trail: ['#ffd23f', '#fff3b0', '#ffffff'], legendary: true, how: { type: 'ads', n: 3 } },
+  wings:   { name: 'بأجنحة', tag: '🪽 مميز', body: '#7c3aed', nose: '#5b21b6', roof: '#f0abfc', stripe: '#ffffff', win: '#e9d5ff', glow: '#c084fc',
+             beam: '240,200,255', trail: ['#ffffff', '#f0abfc'], wings: true, legendary: true, how: { type: 'ads', n: 3 } },
+  // 👑 يُفتح فقط باليوم 7 من المكافأة اليومية المتسلسلة
+  royal:   { name: 'الملكي الأسطوري', tag: '👑 نادر جداً', body: '#1e1b4b', nose: '#14123a', roof: '#f472b6', stripe: '#fbbf24', win: '#fbcfe8', glow: '#f472b6', tail: '#a855f7',
+             beam: '255,160,230', trail: ['#f472b6', '#fbbf24', '#a855f7'], legendary: true, how: { type: 'streak' } }
+};
+
+/* ===================== ثوابت اللعب ===================== */
+const H = 640, GROUND_Y = 598, BX = 88;
+const GRAV = 0.42, JUMP = -7.2, MAXFALL = 9;
+const PW = 58, SPACING = 210, TAU = Math.PI * 2;
+const FUEL_REGEN_MS = FUEL_REGEN_MIN * 60000;
+
+/* ===================== أدوات ===================== */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[(Math.random() * arr.length) | 0];
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 2400);
+}
+function rr(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+}
+function fmtTime(ms) {
+  const s = Math.ceil(ms / 1000), m = Math.floor(s / 60), r = s % 60;
+  return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* ===================== الحفظ (localStorage) ===================== */
+// كل البيانات: الرصيد، أعلى نتيجة، الأشكال المفتوحة/المختارة، الوقود، تاريخ الصندوق، تقدم الإعلانات، الاهتزاز
+const SAVE_KEY = 'tuk_save_v2';
+function loadSave() {
+  let o = {};
+  try { o = JSON.parse(lsGet(SAVE_KEY) || '{}') || {}; } catch (e) { o = {}; }
+  const s = Object.assign({ coins: null, best: null, owned: ['classic'], skin: 'classic', fuel: FUEL_MAX, fuelTs: Date.now(), lastBox: '', adProg: {}, vibe: 1, refCount: 0, refEarned: 0, refFrom: '', guestId: '', streak: 0, streakDate: 0, q: { day: 0, prog: {}, claimed: {} }, discount: 0, happyUntil: 0 }, o);
+  if (s.coins === null) s.coins = parseInt(lsGet('tuk_coins') || '0', 10) || 0;   // ترحيل من النسخة القديمة
+  if (s.best === null) s.best = parseInt(lsGet('tuk_best') || '0', 10) || 0;
+  if (!Array.isArray(s.owned) || !s.owned.includes('classic')) s.owned = ['classic'].concat(Array.isArray(s.owned) ? s.owned : []);
+  if (!SKINS[s.skin] || !s.owned.includes(s.skin)) s.skin = 'classic';
+  if (!s.adProg || typeof s.adProg !== 'object') s.adProg = {};
+  if (!s.q || typeof s.q !== 'object') s.q = { day: 0, prog: {}, claimed: {} };
+  s.q.prog = s.q.prog || {}; s.q.claimed = s.q.claimed || {};
+  return s;
+}
+const S = loadSave();
+function save() { lsSet(SAVE_KEY, JSON.stringify(S)); }
+
+/* ===================== تليجرام ===================== */
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  try { tg.ready(); } catch (e) {}
+  try { tg.expand(); } catch (e) {}
+  try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
+  try { if (tg.setHeaderColor) tg.setHeaderColor('#050a24'); if (tg.setBackgroundColor) tg.setBackgroundColor('#050a24'); } catch (e) {}
+  try { tg.onEvent('viewportChanged', () => resize()); } catch (e) {}
+}
+
+/* ===================== الاهتزاز ===================== */
+let vibeOn = S.vibe !== 0;
+function updateVibeBtn() { $('vibeBtn').classList.toggle('off', !vibeOn); }
+function haptic(kind) {
+  if (!vibeOn) return;
+  try {
+    const hf = tg && tg.HapticFeedback;
+    if (hf) {
+      if (kind === 'light') hf.impactOccurred('light');
+      else if (kind === 'heavy') { hf.impactOccurred('heavy'); hf.notificationOccurred('error'); }
+      else if (kind === 'success') hf.notificationOccurred('success');
+    } else if (navigator.vibrate) navigator.vibrate(kind === 'heavy' ? [60, 40, 90] : kind === 'success' ? 25 : 12);
+  } catch (e) {}
+}
+$('vibeBtn').addEventListener('click', () => { vibeOn = !vibeOn; S.vibe = vibeOn ? 1 : 0; save(); updateVibeBtn(); if (vibeOn) haptic('light'); });
+updateVibeBtn();
+
+/* ===================== الصوت ===================== */
+let ac = null;
+function ensureAudio() {
+  try {
+    if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); }
+    if (ac && ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+}
+function tone(f1, f2, dur, type, vol, delay) {
+  if (!ac) return;
+  const t0 = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), t0 + dur);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function noise(dur, vol) {
+  if (!ac) return;
+  const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+}
+const sfx = {
+  jump()  { tone(380, 640, 0.12, 'square', 0.05); },
+  coin()  { tone(988, 988, 0.07, 'square', 0.06); tone(1319, 1319, 0.16, 'square', 0.06, 0.07); },
+  crash() { noise(0.45, 0.5); tone(220, 40, 0.5, 'sawtooth', 0.12); },
+  level() { [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.14, 'triangle', 0.09, i * 0.08)); },
+  win()   { [659, 784, 988, 1319, 1568].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.09, i * 0.07)); }
+};
+document.addEventListener('pointerdown', ensureAudio);
+
+/* ===================== الراديو ===================== */
+const radio = new Audio();
+radio.loop = true; radio.volume = 0.6; radio.preload = 'none';
+let radioIdx = -1;
+function updateRadioBtn() {
+  const b = $('radioBtn');
+  b.textContent = radioIdx < 0 ? '📻 راديو التوك توك' : '📻 ' + (radioIdx + 1) + '/' + RADIO_TRACKS.length + ' · ' + RADIO_TRACKS[radioIdx].name;
+}
+$('radioBtn').addEventListener('click', () => {
+  ensureAudio(); radioIdx++;
+  if (radioIdx >= RADIO_TRACKS.length) { radioIdx = -1; radio.pause(); }
+  else { radio.src = RADIO_TRACKS[radioIdx].url; const p = radio.play(); if (p && p.catch) p.catch(() => toast('تعذّر تشغيل الأغنية، تأكد من الرابط')); }
+  updateRadioBtn();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { radio.pause(); flushPending(); }
+  else if (radioIdx >= 0) { const p = radio.play(); if (p && p.catch) p.catch(() => {}); }
+});
+updateRadioBtn();
+
+/* ===================== إعلانات Monetag ===================== */
+let adBusy = false;
+const ZONE_POPUP = MONETAG_POPUP_ZONE_ID || MONETAG_ZONE_ID;
+const ZONE_INAPP = MONETAG_INAPP_ZONE_ID || MONETAG_ZONE_ID;
+function loadMonetag() {
+  // 📢 تحميل مكتبة Monetag لكل Zone ID مختلف (مرة واحدة لكل رقم)
+  const ids = [MONETAG_ZONE_ID, ZONE_POPUP, ZONE_INAPP].filter((v, i, a) => v && a.indexOf(v) === i);
+  ids.forEach(id => {
+    const sc = document.createElement('script');
+    sc.src = 'https://libtl.com/sdk.js';
+    sc.dataset.zone = id;               // ← Zone ID
+    sc.dataset.sdk = 'show_' + id;      // ← اسم دالة العرض
+    document.head.appendChild(sc);
+  });
+}
+loadMonetag();
+
+// الدالة المركزية لكل الإعلانات: تعرض إعلان المكافأة، وعند إتمام المشاهدة فقط تنفّذ onReward
+function runAd(onReward) {
+  if (adBusy) return;
+  adBusy = true;
+  const wasRadio = radioIdx >= 0 && !radio.paused;
+  if (wasRadio) radio.pause();
+  const end = (ok, msg) => {
+    adBusy = false;
+    if (wasRadio) { const p = radio.play(); if (p && p.catch) p.catch(() => {}); }
+    if (ok) onReward(); else toast(msg || 'الإعلان مش متاح دلوقتي، جرّب تاني');
+  };
+  // وضع تجريبي (Fallback): لم يتم ضبط Zone ID ← امنح المكافأة فوراً
+  if (!MONETAG_ZONE_ID) { end(true); return; }
+
+  // 2) Rewarded Popup كبديل: يُستدعى بالصيغة show_ID('pop')
+  const tryPopup = () => {
+    const pop = window['show_' + ZONE_POPUP];
+    if (!USE_POPUP_FALLBACK || typeof pop !== 'function') { end(false, 'تعذّر عرض الإعلان حالياً'); return; }
+    try { Promise.resolve(pop('pop')).then(() => end(true)).catch(() => end(false, 'مفيش إعلان متاح دلوقتي، جرّب بعد شوية')); }
+    catch (e) { end(false); }
+  };
+
+  // 1) Rewarded Interstitial (الأساسي): show_ID()
+  const show = window['show_' + MONETAG_ZONE_ID];
+  if (typeof show !== 'function') { tryPopup(); return; }
+  try { Promise.resolve(show()).then(() => end(true)).catch(tryPopup); }   // لو فشل ← نجرّب الـ Popup
+  catch (e) { tryPopup(); }
+}
+
+// 3) In-App Interstitial: بيشتغل تلقائياً من Monetag بالحدود في INAPP_SETTINGS. بنشغّله مرة واحدة فقط من شاشة الخسارة (مش أثناء اللعب)
+let runsDone = 0, inAppStarted = false;
+function maybeStartInApp() {
+  runsDone++;
+  if (!INAPP_ENABLED || inAppStarted || !ZONE_INAPP || runsDone < INAPP_AFTER_RUNS) return;
+  const fn = window['show_' + ZONE_INAPP];
+  if (typeof fn !== 'function') return;
+  try { Promise.resolve(fn({ type: 'inApp', inAppSettings: INAPP_SETTINGS })).catch(() => {}); inAppStarted = true; } catch (e) {}
+}
+// ربط كل زر إعلان بدالته
+function watchAdToContinue() { runAd(continueRun); }                 // 🎬 أكمل الدور
+function watchAdToDouble()   { runAd(() => claim(2 * adMult())); }              // 🎬 ضاعف الأرباح 2x
+function watchAdToRefuel()   { runAd(() => { S.fuel = FUEL_MAX; S.fuelTs = Date.now(); save(); renderFuel(); tryStart(); }); } // ⛽ املأ الخزان
+function watchAdForBox()     { runAd(() => openBox(true)); }         // 🎁 صندوق إضافي
+function watchAdForSkin(id)  {                                       // 🎬 فتح شكل بالإعلانات
+  runAd(() => {
+    const sk = SKINS[id]; if (!sk || S.owned.includes(id)) return;
+    S.adProg[id] = (S.adProg[id] || 0) + 1;
+    if (S.adProg[id] >= sk.how.n) { S.owned.push(id); S.skin = id; toast('🎉 اتفتح شكل "' + sk.name + '" وتم تفعيله!'); sfx.win(); haptic('success'); }
+    else toast('تمام ✅ (' + S.adProg[id] + '/' + sk.how.n + ')');
+    save(); renderShop();
+  });
+}
+
+/* ===================== الكانفاس ===================== */
+const cv = $('game'), ctx = cv.getContext('2d');
+let W = 340, scale = 1, dpr = 1;
+function resize() {
+  const app = $('app'), cw = app.clientWidth || Math.min(window.innerWidth, 480), ch = app.clientHeight || window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2); scale = ch / H; W = cw / scale;
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+
+/* ===================== الحالة ===================== */
+let state = 'ready';  // ready | play | over
+let score = 0, level = 1, speed = 2.3;
+let runCoins = 0;        // إجمالي عملات الدور (للعرض)
+let pendingCoins = 0;    // عملات لم تُستلم بعد (تنتظر الاستلام العادي أو 2x)
+let runStartBest = 0, continues = 0;
+let pipes = [], coins = [], parts = [];
+let lastGapY = H / 2, invincible = 0, shake = 0, wheelRot = 0, tAll = 0;
+let farOff = 0, nearOff = 0, groundOff = 0, starOff = 0;
+let overTimer = null;
+const bird = { x: BX, y: H / 2, vy: 0, rot: 0 };
+const skin = () => SKINS[S.skin] || SKINS.classic;
+
+/* ===================== الخلفية ===================== */
+const stars = Array.from({ length: 70 }, () => ({ x: Math.random() * 500, y: Math.random() * 380, r: rand(.6, 1.8), p: Math.random() * 6 }));
+function makeSkyline(total, minH, maxH) {
+  const arr = []; let x = 0;
+  while (x < total) {
+    const w = rand(34, 70), h = rand(minH, maxH), cols = Math.floor((w - 8) / 9), rows = Math.floor((h - 8) / 12), win = [];
+    for (let i = 0; i < cols * rows; i++) win.push(Math.random() < 0.28);
+    arr.push({ x, w, h, cols, rows, win }); x += w + rand(0, 8);
+  }
+  return { arr, total: x };
+}
+const skyFar = makeSkyline(900, 70, 190), skyNear = makeSkyline(900, 50, 140);
+function drawSkyline(sky, off, fill, winCol) {
+  const o = -(off % sky.total);
+  for (let ox = o; ox < W; ox += sky.total) {
+    for (const b of sky.arr) {
+      const bx = ox + b.x; if (bx > W || bx + b.w < 0) continue;
+      ctx.fillStyle = fill; ctx.fillRect(bx, GROUND_Y - b.h, b.w, b.h);
+      if (winCol) {
+        ctx.fillStyle = winCol;
+        for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++)
+          if (b.win[r * b.cols + c]) ctx.fillRect(bx + 5 + c * 9, GROUND_Y - b.h + 6 + r * 12, 4, 6);
+      }
+    }
+  }
+}
+let skyGrad = null;
+function drawBackground() {
+  if (!skyGrad) {
+    skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, '#040818'); skyGrad.addColorStop(.55, '#0b1a4a'); skyGrad.addColorStop(1, '#1f2f78');
+  }
+  ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    const x = (((s.x - starOff) % W) + W) % W;
+    ctx.globalAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tAll * 0.003 + s.p));
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, s.y, s.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const mx = W * 0.76, my = 92;
+  const mg = ctx.createRadialGradient(mx, my, 6, mx, my, 70); mg.addColorStop(0, 'rgba(255,240,190,.35)'); mg.addColorStop(1, 'rgba(255,240,190,0)');
+  ctx.fillStyle = mg; ctx.fillRect(mx - 70, my - 70, 140, 140);
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(mx, my, 22, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#0b1a4a'; ctx.beginPath(); ctx.arc(mx + 9, my - 4, 19, 0, TAU); ctx.fill();
+  drawSkyline(skyFar, farOff, '#142156', null);
+  drawSkyline(skyNear, nearOff, '#0a1235', '#ffd980');
+  ctx.fillStyle = '#080d24'; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+  ctx.fillStyle = '#ffd23f'; ctx.globalAlpha = .8; ctx.fillRect(0, GROUND_Y, W, 2.5); ctx.globalAlpha = 1;
+  ctx.fillStyle = '#26356f';
+  const dash = 36, go = groundOff % (dash * 2);
+  for (let x = -go; x < W; x += dash * 2) ctx.fillRect(x, GROUND_Y + 20, dash, 4);
+}
+
+/* ===================== رسم التوك توك (شبه واقعي) ===================== */
+function drawWings(c, t) {
+  const f = Math.sin(t / 110) * 0.45;
+  c.save(); c.translate(-6, -10); c.rotate(-0.45 + f);
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#d8b4fe'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-18, -24, -40, -14); c.quadraticCurveTo(-26, -11, -34, -3);
+  c.quadraticCurveTo(-20, -5, -24, 6); c.quadraticCurveTo(-9, 2, 0, 5); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+}
+function drawWheel(c, x, y, r, wr) {
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#0b0f1a'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();            // الكاوتش
+  c.strokeStyle = '#1f2937'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r - 1.2, 0, TAU); c.stroke();
+  c.fillStyle = '#cbd5e1'; c.beginPath(); c.arc(0, 0, r * .62, 0, TAU); c.fill();     // الجنط
+  c.fillStyle = '#475569'; c.beginPath(); c.arc(0, 0, r * .5, 0, TAU); c.fill();
+  c.strokeStyle = '#e2e8f0'; c.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { const a = wr + i * TAU / 5; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * r * .6, Math.sin(a) * r * .6); c.stroke(); }
+  c.fillStyle = '#f8fafc'; c.beginPath(); c.arc(0, 0, r * .18, 0, TAU); c.fill();
+  c.restore();
+}
+// توك توك شبه واقعي (يواجه اليمين) — الأبعاد التقريبية: x من -30 إلى 30، y من -23 إلى 19
+function drawTuk(c, sk, withBeam, t, wr) {
+  const neon = sk.glow || '#22d3ee', tail = sk.tail || '#ff2d55';
+  c.save();
+  // ضوء الكشاف الأمامي
+  if (withBeam) {
+    const g = c.createLinearGradient(27, 3, 95, 3); g.addColorStop(0, 'rgba(' + sk.beam + ',.5)'); g.addColorStop(1, 'rgba(' + sk.beam + ',0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(27, 2); c.lineTo(95, -14); c.lineTo(95, 22); c.lineTo(27, 6); c.closePath(); c.fill();
+  }
+  if (sk.wings) drawWings(c, t);
+  // إضاءة نيون أسفل الشاسيه
+  const ug = c.createRadialGradient(-2, 18, 2, -2, 18, 38); ug.addColorStop(0, neon); ug.addColorStop(1, 'rgba(0,0,0,0)');
+  c.globalAlpha = .38; c.fillStyle = ug; c.beginPath(); c.ellipse(-2, 18, 38, 6, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+  // ظل
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(-2, 20, 30, 2.6, 0, 0, TAU); c.fill();
+
+  // العجل (الخلفي ثم الأمامي)
+  drawWheel(c, -16, 14, 7.2, wr);
+  // --- الجسم السفلي (منحني) ---
+  const bg = c.createLinearGradient(0, -10, 0, 14); bg.addColorStop(0, sk.body); bg.addColorStop(1, sk.nose);
+  c.fillStyle = bg;
+  c.beginPath();
+  c.moveTo(-28, 13); c.lineTo(-29, -1); c.quadraticCurveTo(-29, -8, -22, -9);
+  c.lineTo(4, -9); c.quadraticCurveTo(12, -9, 17, -3);               // خط الغطاء
+  c.quadraticCurveTo(25, 0, 27, 7); c.quadraticCurveTo(28, 11, 25, 13);  // مقدمة منحنية
+  c.lineTo(-28, 13); c.closePath(); c.fill();
+  // خط الجنب (ستريب) + لمعة
+  c.strokeStyle = sk.stripe; c.lineWidth = 2; c.beginPath(); c.moveTo(-27, 3); c.lineTo(8, 3); c.quadraticCurveTo(19, 3, 25, 7); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-24, -7); c.lineTo(3, -7); c.quadraticCurveTo(10, -7, 14, -3); c.stroke();
+  // الرفرف الأمامي + العجلة الأمامية
+  drawWheel(c, 19, 14, 6.2, wr);
+  c.strokeStyle = sk.nose; c.lineWidth = 2.2; c.beginPath(); c.arc(19, 13, 8.6, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+  // عتبة الباب + صندوق العجلة الخلفية
+  c.strokeStyle = '#0b0f1a'; c.lineWidth = 1.6; c.beginPath(); c.arc(-16, 13, 8.8, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+
+  // --- الكابينة (مفتوحة الجانب) ---
+  c.fillStyle = '#1a1226'; c.fillRect(-26, -17, 33, 9);                  // داخل الكابينة
+  c.fillStyle = '#7f1d1d'; rr(c, -25, -14, 15, 6, 2); c.fill();          // كنبة
+  c.fillStyle = '#991b1b'; rr(c, -26, -19, 5, 11, 2); c.fill();          // ظهر الكنبة
+  c.fillStyle = '#e5e7eb'; c.beginPath(); c.arc(-1, -14, 2.2, 0, TAU); c.fill();   // راس السواق
+  c.fillStyle = '#374151'; c.fillRect(-3, -12, 5, 4);
+  // ماسورة الدركسيون (المقود)
+  c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(9, -10); c.lineTo(13, -15); c.stroke();
+  // الأعمدة
+  c.strokeStyle = '#0b0f1a'; c.lineWidth = 2.2;
+  c.beginPath(); c.moveTo(-27, -9); c.lineTo(-27, -19); c.stroke();
+  c.beginPath(); c.moveTo(8, -9); c.lineTo(13, -20); c.stroke();
+  // الزجاج الأمامي المقوس
+  const wg = c.createLinearGradient(8, -20, 18, -8); wg.addColorStop(0, sk.win); wg.addColorStop(1, 'rgba(255,255,255,.35)');
+  c.fillStyle = wg; c.globalAlpha = .88;
+  c.beginPath(); c.moveTo(8.6, -9.5); c.quadraticCurveTo(10.5, -15, 13.8, -19.6); c.quadraticCurveTo(19, -15, 17.5, -9); c.closePath(); c.fill();
+  c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = .9;
+  c.beginPath(); c.moveTo(11, -11); c.quadraticCurveTo(12.5, -14.5, 14.5, -17); c.stroke();
+  // المظلة (السقف) بحافة مائلة لقدام
+  const rg = c.createLinearGradient(0, -25, 0, -18); rg.addColorStop(0, sk.roof); rg.addColorStop(1, sk.stripe);
+  c.fillStyle = rg;
+  c.beginPath(); c.moveTo(-31, -17); c.quadraticCurveTo(-32, -23, -25, -23.5); c.lineTo(8, -24);
+  c.quadraticCurveTo(18, -24.5, 22, -17.5); c.lineTo(20, -17); c.lineTo(-30, -17.5); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = .8; c.beginPath(); c.moveTo(-30, -17.3); c.lineTo(20, -17); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-24, -22.2); c.lineTo(8, -22.6); c.stroke();
+  // نيون حافة المظلة
+  c.save(); c.shadowColor = neon; c.shadowBlur = 8; c.strokeStyle = neon; c.lineWidth = 1.3;
+  c.beginPath(); c.moveTo(-30, -17.2); c.lineTo(19.5, -16.9); c.stroke(); c.restore();
+
+  // --- الإضاءة ---
+  // كشاف أمامي
+  c.save(); c.shadowColor = '#fff7b0'; c.shadowBlur = 12;
+  c.fillStyle = '#fffbd0'; c.beginPath(); c.ellipse(26, 3.5, 3, 3.8, 0, 0, TAU); c.fill(); c.restore();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(26.6, 3, 1.1, 0, TAU); c.fill();
+  // مؤشر (غمازة) برتقالي
+  c.fillStyle = '#fb923c'; c.fillRect(23.5, 9, 3, 1.8);
+  // ضوء خلفي نيون
+  c.save(); c.shadowColor = tail; c.shadowBlur = 14; c.fillStyle = tail; rr(c, -30.3, -4, 3.2, 8.5, 1.4); c.fill(); c.restore();
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(-29.6, -2.6, 1.2, 4);
+  // مراية جانبية
+  c.strokeStyle = '#94a3b8'; c.lineWidth = 1; c.beginPath(); c.moveTo(11, -10); c.lineTo(8, -12); c.stroke();
+  c.fillStyle = '#e2e8f0'; c.beginPath(); c.ellipse(7.3, -12.5, 1.6, 1.1, 0, 0, TAU); c.fill();
+  // شكمان
+  c.fillStyle = '#64748b'; rr(c, -31, 9, 5, 2.4, 1); c.fill();
+  c.restore();
+}
+
+/* ===================== العقبات والعملات ===================== */
+function spawnPipe(x) {
+  const gap = Math.max(150, 182 - (level - 1) * 4);
+  const lo = 70 + gap / 2, hi = GROUND_Y - 70 - gap / 2;
+  let gy = rand(lo, hi);
+  gy = clamp(gy, lastGapY - 170, lastGapY + 170); gy = clamp(gy, lo, hi);
+  const win = Array.from({ length: 180 }, () => Math.random() < 0.45);
+  const color = pipes.length % 2 === 0 ? '#ffd23f' : '#2bff88';
+  const prev = pipes[pipes.length - 1];
+  if (prev) {
+    for (let i = 1; i <= 2; i++) if (Math.random() < 0.75)
+      coins.push({ x: prev.x + PW / 2 + SPACING * i / 3, y: prev.gapY + (gy - prev.gapY) * i / 3, ph: Math.random() * 6 });
+  }
+  if (Math.random() < 0.65) coins.push({ x: x + PW / 2, y: gy, ph: Math.random() * 6 });
+  pipes.push({ x, gapY: gy, gap, win, color, passed: false });
+  lastGapY = gy;
+}
+function drawBuilding(x, y, w, h, p, isTop) {
+  if (h <= 0) return;
+  ctx.fillStyle = '#0f1944'; ctx.fillRect(x, y, w, h);
+  const rows = Math.floor((h - 18) / 16);
+  for (let i = 0; i < rows; i++) for (let c = 0; c < 3; c++) {
+    const lit = p.win[(i * 3 + c + (isTop ? 0 : 90)) % p.win.length];
+    ctx.fillStyle = lit ? '#ffe28a' : '#1b2760';
+    ctx.fillRect(x + 8 + c * 16, isTop ? y + h - 24 - i * 16 : y + 14 + i * 16, 10, 9);
+  }
+  ctx.fillStyle = p.color; ctx.globalAlpha = .9;
+  ctx.fillRect(x - 4, isTop ? y + h - 10 : y, w + 8, 10); ctx.globalAlpha = 1;
+  ctx.save(); ctx.shadowColor = p.color; ctx.shadowBlur = 10; ctx.strokeStyle = p.color; ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h); ctx.restore();
+}
+function drawCoin(c) {
+  const r = 11, w = Math.max(1.5, Math.abs(Math.cos(c.ph)) * r);
+  ctx.save(); ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 10;
+  ctx.fillStyle = '#ffc107'; ctx.beginPath(); ctx.ellipse(c.x, c.y, w, r, 0, 0, TAU); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(c.x, c.y, w, r, 0, 0, TAU); ctx.stroke();
+  if (w > 5) {
+    ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.ellipse(c.x, c.y, w * .6, r * .6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#b45309'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', c.x, c.y + 1);
+  }
+}
+
+/* ===================== الجزيئات ===================== */
+function burst(x, y, n, colors, spd) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, s = rand(.5, 1) * spd;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(24, 44), max: 44, r: rand(1.5, 3.5), col: pick(colors) });
+  }
+}
+function updateParts(dt) {
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.12 * dt; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+}
+function drawParts() {
+  for (const p of parts) {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ===================== الشاشات والواجهة ===================== */
+const SCREENS = { start: 'startScreen', over: 'overScreen', shop: 'shopScreen', box: 'boxScreen', fuel: 'fuelScreen', ref: 'refScreen', streak: 'streakScreen', quest: 'questScreen', notif: 'notifScreen' };
+let curScreen = 'start';
+function showScreen(name) {
+  curScreen = name;
+  for (const k in SCREENS) $(SCREENS[k]).classList.toggle('show', k === name);
+  $('scoreBox').classList.toggle('show', name === 'play');
+  if (name === 'start') updateStartUI();
+}
+function setHud() {
+  $('score').textContent = score; $('bestHud').textContent = S.best; $('coinsHud').textContent = runCoins; $('lvlHud').textContent = level;
+}
+function updateBalance() {
+  document.querySelectorAll('.balVal').forEach(e => e.textContent = S.coins);
+  $('finalCoins').textContent = S.coins;
+}
+function levelPop() {
+  const e = $('levelPop'); e.textContent = '⭐ المستوى ' + level + '!';
+  e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+}
+
+/* ===================== نظام الوقود ⛽ ===================== */
+function refreshFuel() {
+  const now = Date.now();
+  if (S.fuel >= FUEL_MAX) { S.fuel = FUEL_MAX; S.fuelTs = now; return; }
+  if (!S.fuelTs || S.fuelTs > now) S.fuelTs = now;
+  const g = Math.floor((now - S.fuelTs) / FUEL_REGEN_MS);
+  if (g > 0) { S.fuel = Math.min(FUEL_MAX, S.fuel + g); S.fuelTs = S.fuel >= FUEL_MAX ? now : S.fuelTs + g * FUEL_REGEN_MS; save(); }
+}
+function useFuel() {
+  refreshFuel();
+  if (S.fuel <= 0) return false;
+  if (S.fuel >= FUEL_MAX) S.fuelTs = Date.now();
+  S.fuel--; save(); return true;
+}
+function nextFuelMs() { return Math.max(0, FUEL_REGEN_MS - (Date.now() - S.fuelTs)); }
+function renderFuel() {
+  let h = ''; for (let i = 0; i < FUEL_MAX; i++) h += '<i class="' + (i < S.fuel ? 'on' : '') + '"></i>';
+  document.querySelectorAll('.fuelbar').forEach(e => e.innerHTML = h);
+  const txt = S.fuel >= FUEL_MAX ? 'الخزان ممتلئ' : '+1 بعد ' + fmtTime(nextFuelMs());
+  document.querySelectorAll('.fuelTimer').forEach(e => e.textContent = txt);
+  $('fuelCountdown').textContent = fmtTime(nextFuelMs());
+}
+
+/* ===================== بدء/إنهاء الدور ===================== */
+function resetGame() {
+  pipes = []; coins = []; parts = []; score = 0; level = 1; runCoins = 0; speed = 2.3;
+  lastGapY = H / 2; invincible = 0; shake = 0;
+  bird.y = H / 2; bird.vy = 0; bird.rot = 0;
+  setHud();
+}
+function flushPending() {   // تحويل أي عملات غير مستلمة إلى الرصيد (استلام عادي)
+  if (pendingCoins > 0) { S.coins += pendingCoins; pendingCoins = 0; save(); updateBalance(); }
+}
+function tryStart() {       // يخصم وحدة وقود، وإن كان الخزان فارغاً يعرض نافذة الوقود
+  flushPending(); refreshFuel();
+  if (!useFuel()) { renderFuel(); showScreen('fuel'); return; }
+  renderFuel(); startGame();
+}
+function startGame() {
+  ensureAudio(); clearTimeout(overTimer);
+  resetGame(); pendingCoins = 0; continues = 0; runStartBest = S.best; questAdd('runs', 1);
+  state = 'play'; showScreen('play');
+  bird.vy = JUMP; sfx.jump();
+}
+function goMenu() {
+  clearTimeout(overTimer); flushPending(); resetGame(); state = 'ready'; showScreen('start');
+}
+function jump() {
+  if (state !== 'play') return;
+  bird.vy = JUMP; sfx.jump(); haptic('light');
+  const col = skin().trail ? skin().trail : ['#9fb0d9'];
+  for (let i = 0; i < 3; i++) parts.push({ x: bird.x - 26, y: bird.y + 8, vx: rand(-1.5, -.3), vy: rand(-.4, .6), life: 20, max: 20, r: rand(2, 4), col: pick(col) });
+}
+function die() {
+  if (state !== 'play') return;
+  state = 'over'; sfx.crash(); haptic('heavy'); shake = 320;
+  burst(bird.x, bird.y, 22, ['#ffd23f', '#ff7a2f', '#ffffff', '#16a34a'], 4.5);
+  if (score > S.best) { S.best = score; }
+  questMax('score', score);
+  save(); setHud();
+  overTimer = setTimeout(setupOver, 650);
+}
+function setupOver() {
+  maybeStartInApp();
+  const isNew = score > runStartBest && score > 0;
+  $('finalScore').textContent = score; $('finalBest').textContent = S.best; $('finalRunCoins').textContent = runCoins;
+  $('newBest').style.display = isNew ? 'block' : 'none';
+  updateBalance();
+  // نظام مضاعفة العملات
+  $('claimBox').style.display = pendingCoins > 0 ? 'flex' : 'none';
+  $('claimedMsg').style.display = 'none';
+  $('cN').textContent = pendingCoins; $('cN2').textContent = pendingCoins * 2 * adMult(); $('mulTxt').textContent = 2 * adMult();
+  // نظام الاستكمال الذكي (Near-Miss)
+  const cb = $('adBtn'), gap = runStartBest - score;
+  if (continues >= MAX_CONTINUES) cb.style.display = 'none';
+  else {
+    cb.style.display = 'block';
+    const near = runStartBest > 0 && gap > 0 && score >= runStartBest * 0.7;
+    cb.textContent = near ? '🔥 ناقصك ' + gap + ' نقطة وتكسر رقمك! شاهد إعلان وأكمل من نفس النقطة' : '🎬 شاهد إعلان وأكمل الدور من نفس النقطة';
+    cb.classList.toggle('pulse', near);
+  }
+  refreshFuel(); renderFuel(); showScreen('over');
+}
+function claim(mult) {
+  if (pendingCoins <= 0) return;
+  const add = pendingCoins * mult;
+  S.coins += add; pendingCoins = 0; save(); updateBalance();
+  $('claimBox').style.display = 'none';
+  const m = $('claimedMsg'); m.textContent = '✅ تم إضافة +' + add + ' 🪙 لرصيدك' + (mult > 1 ? ' (' + mult + 'x 🔥)' : ''); m.style.display = 'block';
+  sfx.coin(); haptic('success');
+}
+// 🎬 يُستدعى بعد مشاهدة الإعلان: يكمّل من نفس النقطة مع مسح العقبات القريبة + درع ثانيتين
+function continueRun() {
+  clearTimeout(overTimer); continues++;
+  pipes = pipes.filter(p => !(p.x < bird.x + 260 && p.x + PW > bird.x - 40));
+  coins = coins.filter(c => !(c.x < bird.x + 260 && c.x > bird.x - 40));
+  parts = [];
+  bird.y = clamp(bird.y > GROUND_Y - 80 ? H / 2 : bird.y, 60, GROUND_Y - 80); bird.vy = -4; bird.rot = -.3;
+  lastGapY = pipes.length ? pipes[pipes.length - 1].gapY : bird.y;
+  invincible = 2000; state = 'play'; showScreen('play'); haptic('success');
+}
+function gotCoin(c) {
+  runCoins++; pendingCoins++; questAdd('coins', 1);
+  sfx.coin(); haptic('light');
+  burst(c.x, c.y, 12, ['#ffd23f', '#ffe680', '#fff', '#ffb300'], 3.2);
+  $('coinsHud').textContent = runCoins;
+}
+
+/* ===================== المتجر 🛍️ ===================== */
+function renderShop() {
+  const g = $('shopGrid'); g.innerHTML = '';
+  Object.keys(SKINS).forEach(id => {
+    const sk = SKINS[id], owned = S.owned.includes(id), eq = S.skin === id;
+    const d = document.createElement('div');
+    d.className = 'card' + (eq ? ' eq' : '') + (sk.legendary ? ' leg' : '');
+    let btn;
+    if (eq) btn = '<button class="btn btn-sec" disabled>✓ مُستخدَم</button>';
+    else if (owned) btn = '<button class="btn btn-go" data-act="equip" data-id="' + id + '">استخدم</button>';
+    else if (sk.how.type === 'streak') btn = '<button class="btn btn-sec" disabled>🔒 يُفتح باليوم 7 من المكافأة اليومية</button>';
+    else if (sk.how.type === 'coins') btn = '<button class="btn btn-gold" data-act="buy" data-id="' + id + '">🪙 اشترِ بـ ' + skinPrice(sk) + (S.discount ? ' <s style="opacity:.6">' + sk.how.price + '</s>' : '') + '</button>';
+    else { const k = S.adProg[id] || 0; btn = '<button class="btn btn-ad" data-act="ad" data-id="' + id + '">🎬 شاهد ' + sk.how.n + ' إعلانات لفتحه مجاناً (' + k + '/' + sk.how.n + ')</button>'; }
+    d.innerHTML = '<canvas width="260" height="170" data-skin="' + id + '"></canvas><div class="nm">' + sk.name + '</div><div class="tag">' + sk.tag + '</div>' + btn;
+    g.appendChild(d);
+  });
+  g.querySelectorAll('canvas').forEach(cn => {
+    const c = cn.getContext('2d'); c.translate(cn.width / 2 - 4, cn.height / 2 + 2); c.scale(2.6, 2.6); c.rotate(-0.08);
+    drawTuk(c, SKINS[cn.dataset.skin], false, 300, 0.6);
+  });
+  $('discChip').style.display = S.discount ? 'inline-block' : 'none'; $('discVal').textContent = S.discount;
+  updateBalance();
+}
+$('shopGrid').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.dataset.id, sk = SKINS[id], act = b.dataset.act;
+  if (act === 'equip') { S.skin = id; save(); renderShop(); haptic('light'); }
+  else if (act === 'buy') {
+    const price = skinPrice(sk);
+    if (S.coins < price) { toast('ناقصك ' + (price - S.coins) + ' 🪙 — اجمع عملات أكتر!'); haptic('heavy'); return; }
+    S.coins -= price; S.discount = 0; S.owned.push(id); S.skin = id; save(); renderShop(); sfx.win(); haptic('success'); toast('🎉 مبروك! اشتريت "' + sk.name + '"');
+  } else if (act === 'ad') watchAdForSkin(id);
+});
+$('shopBtn').addEventListener('click', () => { renderShop(); showScreen('shop'); });
+$('shopCloseBtn').addEventListener('click', () => showScreen('start'));
+
+
+/* ===================== أدوات الوقت والمكافآت ===================== */
+function dayNum() { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
+function isHappy() { return Date.now() < S.happyUntil || new Date().getHours() === HAPPY_HOUR_START; }
+function adMult() { return isHappy() ? HAPPY_MULT : 1; }
+function happyLeftMs() {
+  const a = S.happyUntil - Date.now(); if (a > 0) return a;
+  const n = new Date(); if (n.getHours() === HAPPY_HOUR_START) return (60 - n.getMinutes()) * 60000 - n.getSeconds() * 1000;
+  return 0;
+}
+function skinPrice(sk) { return Math.ceil(sk.how.price * (100 - (S.discount || 0)) / 100); }
+function msToMidnight() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; }
+
+/* ===================== المكافأة اليومية المتسلسلة 📅 ===================== */
+function streakInfo() {
+  const t = dayNum();
+  if (S.streakDate === t) return { claimed: true, day: S.streak, broken: false };
+  if (S.streakDate === t - 1 && S.streak > 0 && S.streak < 7) return { claimed: false, day: S.streak + 1, broken: false };
+  return { claimed: false, day: 1, broken: S.streakDate > 0 && S.streakDate < t - 1 };   // فاته يوم ← من الأول
+}
+function renderStreak() {
+  const info = streakInfo(), g = $('streakGrid'); g.innerHTML = '';
+  STREAK_REWARDS.forEach((r, i) => {
+    const d = i + 1, d7 = d === 7;
+    const done = info.claimed ? d <= info.day : d < info.day;
+    const cur = !info.claimed && d === info.day;
+    const el = document.createElement('div');
+    el.className = 'day' + (d7 ? ' d7' : '') + (done ? ' done' : '') + (cur ? ' cur' : '');
+    el.innerHTML = '<span>يوم ' + d + '</span>' + (d7 ? '<b>👑 توك توك أسطوري</b><span>+' + r.c + ' 🪙</span>' : '<b>🪙 ' + r.c + '</b>') + (done ? '<span>✅</span>' : '');
+    g.appendChild(el);
+  });
+  const m = 2 * adMult();
+  $('streakMsg').textContent = info.claimed ? '✅ خدت مكافأة النهارده! ارجع بكرة لليوم ' + (info.day >= 7 ? 1 : info.day + 1) + ' (سلسلتك: ' + info.day + ')'
+    : (info.broken ? '⚠️ فاتك يوم والسلسلة رجعت من اليوم الأول. ' : '') + 'مكافأة اليوم ' + info.day + ' جاهزة!';
+  $('streakClaimBtn').disabled = info.claimed; $('streakDoubleBtn').disabled = info.claimed;
+  $('streakDoubleBtn').textContent = '🎬 شاهد إعلان وضاعف عملات اليوم (×' + m + ')';
+}
+function claimStreak(mult) {
+  const info = streakInfo(); if (info.claimed) return;
+  const r = STREAK_REWARDS[info.day - 1], add = r.c * mult;
+  S.streak = info.day; S.streakDate = dayNum(); S.coins += add;
+  let msg = '+' + add + ' 🪙';
+  if (r.skin) {
+    if (!S.owned.includes(r.skin)) { S.owned.push(r.skin); S.skin = r.skin; msg += ' + 👑 اتفتح "' + SKINS[r.skin].name + '"!'; }
+    else { S.coins += 300; msg += ' + 300 🪙 (الشكل معاك أصلاً)'; }
+  }
+  save(); updateBalance(); renderStreak(); updateMeta(); sfx.win(); haptic('success'); toast('🎉 ' + msg);
+}
+$('streakBtn').addEventListener('click', () => { renderStreak(); showScreen('streak'); });
+$('streakCloseBtn').addEventListener('click', () => showScreen('start'));
+$('streakClaimBtn').addEventListener('click', () => claimStreak(1));
+$('streakDoubleBtn').addEventListener('click', () => runAd(() => claimStreak(2 * adMult())));   // 🎬 مضاعفة مكافأة الدخول
+
+/* ===================== المهام اليومية 📋 ===================== */
+function ensureQuests() {
+  const t = dayNum();
+  if (S.q.day !== t) { S.q = { day: t, prog: {}, claimed: {} }; save(); }   // تصفير يومي تلقائي
+}
+function questAdd(id, n) { ensureQuests(); const q = QUESTS.find(x => x.id === id); if (!q) return; S.q.prog[id] = Math.min(q.goal, (S.q.prog[id] || 0) + n); save(); }
+function questMax(id, v) { ensureQuests(); const q = QUESTS.find(x => x.id === id); if (!q) return; S.q.prog[id] = Math.min(q.goal, Math.max(S.q.prog[id] || 0, v)); save(); }
+function questStats() {
+  ensureQuests(); let done = 0, claimable = 0;
+  QUESTS.forEach(q => { const ok = (S.q.prog[q.id] || 0) >= q.goal; if (ok) done++; if (ok && !S.q.claimed[q.id]) claimable++; });
+  return { done, claimable };
+}
+function renderQuests() {
+  ensureQuests(); const l = $('questList'); l.innerHTML = '';
+  QUESTS.forEach(q => {
+    const pr = S.q.prog[q.id] || 0, ok = pr >= q.goal, cl = !!S.q.claimed[q.id];
+    const el = document.createElement('div'); el.className = 'q' + (ok ? ' ok' : '');
+    let acts = '';
+    if (cl) acts = '<div class="done">✅ تم استلام الجائزة</div>';
+    else if (ok) acts = '<div class="acts"><button class="btn btn-go" data-act="q1" data-id="' + q.id + '">استلم الجائزة</button><button class="btn btn-ad" data-act="q2" data-id="' + q.id + '">🎬 ضاعفها ×' + (2 * adMult()) + '</button></div>';
+    el.innerHTML = '<div class="t"><div>' + q.txt + '</div><span>+' + q.reward + ' 🪙</span></div><div class="bar"><i style="width:' + Math.round(pr / q.goal * 100) + '%"></i></div><div style="font-size:12px;color:#9fb0d9">' + pr + ' / ' + q.goal + '</div>' + acts;
+    l.appendChild(el);
+  });
+  $('questLeft').textContent = fmtTime(msToMidnight());
+}
+function claimQuest(id, mult) {
+  ensureQuests(); const q = QUESTS.find(x => x.id === id);
+  if (!q || S.q.claimed[id] || (S.q.prog[id] || 0) < q.goal) return;
+  S.q.claimed[id] = true; const add = q.reward * mult; S.coins += add; save(); updateBalance(); renderQuests(); updateMeta();
+  sfx.coin(); haptic('success'); toast('🎉 +' + add + ' 🪙' + (mult > 1 ? ' (×' + mult + ')' : ''));
+}
+$('questList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'q1') claimQuest(b.dataset.id, 1);
+  else runAd(() => claimQuest(b.dataset.id, 2 * adMult()));   // 🎬 مضاعفة جائزة المهمة
+});
+$('questBtn').addEventListener('click', () => { renderQuests(); showScreen('quest'); });
+$('questCloseBtn').addEventListener('click', () => showScreen('start'));
+
+/* ===================== التنبيهات (محاكاة) 🔔 ===================== */
+let pushTimer = null;
+function showPush(title, text) {
+  $('pushT').textContent = title; $('pushX').textContent = text;
+  $('pushBanner').classList.add('show'); haptic('light'); sfx.coin();
+  clearTimeout(pushTimer); pushTimer = setTimeout(() => $('pushBanner').classList.remove('show'), 4500);
+}
+$('pushBanner').addEventListener('click', () => $('pushBanner').classList.remove('show'));
+function notifText(n) { return n.text.replace('{name}', 'أحمد').replace('{score}', (S.best || 10) + 5); }
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('✅ تم نسخ النص'); }
+  catch (e) { toast('انسخ النص يدوياً'); }
+}
+function renderNotifs() {
+  const l = $('notifList'); l.innerHTML = '';
+  NOTIFS.forEach((n, i) => {
+    const el = document.createElement('div'); el.className = 'nt';
+    el.innerHTML = '<div class="h"><span>' + n.icon + ' ' + n.title + '</span><small>' + n.when + '</small></div><div class="m">' + notifText(n) + '</div>' +
+      '<div class="acts"><button class="btn btn-sec" data-act="pv" data-i="' + i + '">👁️ معاينة</button><button class="btn btn-sec" data-act="cp" data-i="' + i + '">📋 نسخ النص</button></div>';
+    l.appendChild(el);
+  });
+  const hc = $('happyCard');
+  if (isHappy()) { hc.style.display = 'inline-block'; hc.textContent = '🍀 ساعة الحظ شغالة الآن! باقي ' + fmtTime(happyLeftMs()); }
+  else { hc.style.display = 'inline-block'; hc.textContent = '🍀 ساعة الحظ الجاية الساعة ' + (HAPPY_HOUR_START > 12 ? HAPPY_HOUR_START - 12 : HAPPY_HOUR_START) + (HAPPY_HOUR_START >= 12 ? ' مساءً' : ' صباحاً'); hc.classList.remove('pulse'); }
+  $('happyTestBtn').style.display = NOTIF_DEMO ? 'block' : 'none';
+}
+$('notifList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const n = NOTIFS[+b.dataset.i];
+  if (b.dataset.act === 'pv') showPush(n.icon + ' ' + n.title, notifText(n)); else copyText(notifText(n));
+});
+$('happyTestBtn').addEventListener('click', () => { S.happyUntil = Date.now() + 3600000; save(); renderNotifs(); updateMeta(); showPush('🍀 ساعة الحظ بدأت!', 'أرباح الإعلانات ×' + HAPPY_MULT + ' لمدة ساعة'); });
+$('notifBtn').addEventListener('click', () => { renderNotifs(); showScreen('notif'); });
+$('notifCloseBtn').addEventListener('click', () => showScreen('start'));
+
+/* ===================== مؤشرات الشاشة الرئيسية ===================== */
+function updateMeta() {
+  const st = questStats();
+  $('questCnt').textContent = st.done + '/' + QUESTS.length;
+  const qd = $('questDot'); qd.textContent = st.claimable; qd.classList.toggle('on', st.claimable > 0);
+  $('streakDot').classList.toggle('on', !streakInfo().claimed);
+  const h = isHappy(); $('happyChip').style.display = h ? 'inline-block' : 'none';
+  document.querySelectorAll('.hmTxt').forEach(e => e.textContent = HAPPY_MULT);
+  $('happyLeft').textContent = h ? ' · باقي ' + fmtTime(happyLeftMs()) : '';
+}
+
+/* ===================== نظام الدعوات 👥 ===================== */
+function myId() {
+  const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (u && u.id) return String(u.id);
+  if (!S.guestId) { S.guestId = 'g' + Math.floor(Math.random() * 1e9); save(); }   // لاعب خارج تليجرام (تجربة)
+  return S.guestId;
+}
+function refLink() {
+  const code = 'ref_' + myId();
+  return APP_SHORT_NAME ? 'https://t.me/' + BOT_USERNAME + '/' + APP_SHORT_NAME + '?startapp=' + code
+                        : 'https://t.me/' + BOT_USERNAME + '?start=' + code;
+}
+function shareUrl() {
+  return 'https://t.me/share/url?url=' + encodeURIComponent(refLink()) + '&text=' + encodeURIComponent('طير معي في أسرع لعبة توك توك واكسب ذهب! 🛺🪙');
+}
+function renderRef() {
+  $('refLink').textContent = refLink();
+  $('refCount').textContent = S.refCount; $('refEarned').textContent = S.refEarned + ' 🪙';
+  $('refRewardTxt').textContent = REF_REWARD; $('refWelcomeTxt').textContent = REF_WELCOME;
+  $('refWarn').style.display = BOT_USERNAME === 'YOUR_BOT_USERNAME' ? 'block' : 'none';
+  $('refDemoBtn').style.display = REFERRAL_DEMO ? 'block' : 'none';
+  updateBalance();
+}
+function grantInvites(n) {   // يمنح الداعي مكافأة n صديق
+  if (n <= 0) return;
+  const add = n * REF_REWARD;
+  S.refCount += n; S.refEarned += add; S.coins += add; questAdd('share', 1); save(); updateBalance(); renderRef();
+  sfx.win(); haptic('success'); toast('🎉 صديقك دخل! +' + add + ' 🪙');
+}
+async function syncInvites() {   // مزامنة من الخادم (idempotent: يمنح الفرق فقط)
+  if (!REFERRAL_API) return;
+  try {
+    const r = await fetch(REFERRAL_API + '?user=' + encodeURIComponent(myId())); const j = await r.json();
+    const total = parseInt(j && j.total, 10);
+    if (total > S.refCount) grantInvites(total - S.refCount);
+  } catch (e) {}
+}
+function checkInvitee() {   // عند دخول صديق مدعو: يستلم هدية الترحيب مرة واحدة ويُبلَّغ الخادم
+  const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+  if (!sp || sp.indexOf('ref_') !== 0 || S.refFrom) return;
+  const inviter = sp.slice(4);
+  if (!inviter || inviter === myId()) return;
+  S.refFrom = inviter; S.coins += REF_WELCOME; save();
+  setTimeout(() => toast('🎁 هدية الترحيب من صديقك: +' + REF_WELCOME + ' 🪙'), 800);
+  if (REFERRAL_API) { try { fetch(REFERRAL_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inviter, invitee: myId() }) }).catch(() => {}); } catch (e) {} }
+}
+$('inviteBtn').addEventListener('click', () => { renderRef(); showScreen('ref'); syncInvites(); });
+$('refCloseBtn').addEventListener('click', () => showScreen('start'));
+$('refShareBtn').addEventListener('click', () => {
+  const u = shareUrl(); questAdd('share', 1);
+  try { if (tg && tg.openTelegramLink) { tg.openTelegramLink(u); return; } } catch (e) {}
+  window.open(u, '_blank');
+});
+$('refCopyBtn').addEventListener('click', async () => {
+  const l = refLink();
+  try { await navigator.clipboard.writeText(l); toast('✅ تم نسخ الرابط'); }
+  catch (e) {
+    const r = document.createRange(); r.selectNodeContents($('refLink')); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    try { document.execCommand('copy'); toast('✅ تم نسخ الرابط'); } catch (e2) { toast('انسخ الرابط يدوياً'); }
+  }
+});
+$('refDemoBtn').addEventListener('click', () => grantInvites(1));
+
+/* ===================== صندوق اليوم 🎁 ===================== */
+let boxBusy = false;
+function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function freeBoxAvailable() { return S.lastBox !== todayKey(); }
+function msToTomorrow() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; }
+function updateBoxUI() {
+  const free = freeBoxAvailable();
+  $('boxDot').style.display = free ? 'block' : 'none';
+  const b = $('boxOpenBtn'); b.className = 'btn ' + (free ? 'btn-go' : 'btn-ad');
+  b.textContent = free ? '🎁 افتح صندوق اليوم (مجاناً)' : '🎬 شاهد إعلان وافتح صندوق إضافي';
+  $('boxInfo').textContent = free ? 'عندك محاولة مجانية النهارده! افتح الصندوق وخد عملات.'
+    : 'خلصت محاولة اليوم المجانية. الصندوق المجاني الجاي بعد ' + Math.ceil(msToTomorrow() / 3600000) + ' ساعة تقريباً — أو افتح صندوق إضافي بإعلان قصير.';
+}
+function pickBoxReward() {
+  const tot = BOX_REWARDS.reduce((a, r) => a + r.w, 0); let x = Math.random() * tot;
+  for (const r of BOX_REWARDS) { if ((x -= r.w) < 0) return r; }
+  return BOX_REWARDS[0];
+}
+function openBox(viaAd) {
+  if (boxBusy) return; boxBusy = true;
+  if (!viaAd) { S.lastBox = todayKey(); save(); }   // حفظ وقت آخر فتح مجاني
+  const ic = $('boxIcon'), res = $('boxResult'); res.textContent = '';
+  ic.classList.remove('shake'); void ic.offsetWidth; ic.classList.add('shake'); haptic('light');
+  setTimeout(() => {
+    const r = pickBoxReward(); let txt;
+    if (r.t === 'coins') { const c = r.v * (viaAd ? adMult() : 1); S.coins += c; txt = '+' + c + ' 🪙'; }
+    else if (r.t === 'fuel') {
+      refreshFuel();
+      if (S.fuel >= FUEL_MAX) { S.coins += 40; txt = 'الخزان مليان ← +40 🪙'; }
+      else { S.fuel = Math.min(FUEL_MAX, S.fuel + r.v); txt = '⛽ +' + r.v + ' وقود'; }
+    } else { S.discount = Math.max(S.discount, r.v); txt = '🏷️ خصم ' + r.v + '% على المتجر'; }
+    save(); updateBalance(); renderFuel();
+    ic.textContent = '✨'; res.textContent = txt; sfx.win(); haptic('success');
+    setTimeout(() => { ic.textContent = '🎁'; boxBusy = false; updateBoxUI(); }, 1500);
+  }, 750);
+}
+$('boxBtn').addEventListener('click', () => { $('boxResult').textContent = ''; updateBoxUI(); showScreen('box'); });
+$('boxCloseBtn').addEventListener('click', () => { if (!boxBusy) showScreen('start'); });
+$('boxOpenBtn').addEventListener('click', () => {
+  if (boxBusy) return;
+  if (freeBoxAvailable()) openBox(false); else watchAdForBox();
+});
+
+/* ===================== تحديث الواجهة الدورية ===================== */
+function updateStartUI() { updateBalance(); refreshFuel(); renderFuel(); updateBoxUI(); updateMeta(); }
+setInterval(() => {
+  refreshFuel(); renderFuel();
+  if (curScreen === 'fuel' && S.fuel > 0) { toast('⛽ الوقود جاهز! يلا نلعب'); goMenu(); }
+  if (curScreen === 'start' || curScreen === 'box') updateBoxUI();
+  if (curScreen === 'start') updateMeta();
+  if (curScreen === 'quest') { if (S.q.day !== dayNum()) renderQuests(); else $('questLeft').textContent = fmtTime(msToMidnight()); }
+}, 1000);
+
+/* ===================== التحديث والرسم ===================== */
+function update(dt) {
+  tAll += dt * 16.667;
+  wheelRot += (state === 'over' ? 0 : speed) * 0.25 * dt;
+
+  if (state === 'ready') {
+    const mv = 1.2 * dt; farOff += mv * .25; nearOff += mv * .55; groundOff += mv; starOff += mv * .05;
+    bird.y = H / 2 + Math.sin(tAll / 300) * 8; bird.rot = Math.sin(tAll / 450) * 0.05;
+    return;
+  }
+  if (state === 'over') {
+    updateParts(dt);
+    if (bird.y < GROUND_Y - 20) { bird.vy = Math.min(bird.vy + GRAV * dt, MAXFALL); bird.y += bird.vy * dt; bird.rot = Math.min(bird.rot + 0.08 * dt, 1.2); }
+    else bird.y = GROUND_Y - 20;
+    if (shake > 0) shake -= dt * 16.667;
+    return;
+  }
+
+  speed = Math.min(2.3 + (level - 1) * 0.18, 5.2);
+  const mv = speed * dt;
+  bird.vy = Math.min(bird.vy + GRAV * dt, MAXFALL); bird.y += bird.vy * dt;
+  bird.rot += (clamp(bird.vy * 0.055, -0.5, 0.9) - bird.rot) * 0.25 * dt;
+  if (bird.y < 26) { bird.y = 26; if (bird.vy < 0) bird.vy = 0; }
+
+  farOff += mv * .25; nearOff += mv * .55; groundOff += mv; starOff += mv * .05;
+  for (const p of pipes) p.x -= mv;
+  for (const c of coins) { c.x -= mv; c.ph += 0.08 * dt; }
+
+  const tr = skin().trail;   // أثر الشكل المميز
+  if (tr && Math.random() < 0.45 * dt)
+    parts.push({ x: bird.x - 24, y: bird.y + 6 + rand(-4, 4), vx: rand(-1.4, -.4), vy: rand(-.5, .5), life: 26, max: 26, r: rand(1.5, 3.2), col: pick(tr) });
+
+  const last = pipes[pipes.length - 1];
+  if (!last) spawnPipe(W + 80);
+  else if (last.x + SPACING <= W + 40) spawnPipe(last.x + SPACING);
+
+  for (const p of pipes) if (!p.passed && p.x + PW < bird.x) {
+    p.passed = true; score++; $('score').textContent = score;
+    if (Math.floor(score / 10) + 1 > level) { level = Math.floor(score / 10) + 1; $('lvlHud').textContent = level; sfx.level(); levelPop(); haptic('success'); }
+  }
+
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i], dx = c.x - bird.x, dy = c.y - bird.y;
+    if (dx * dx + dy * dy < 26 * 26) { gotCoin(c); coins.splice(i, 1); }
+  }
+
+  if (invincible > 0) {
+    invincible -= dt * 16.667;
+    if (bird.y > GROUND_Y - 21) { bird.y = GROUND_Y - 21; bird.vy = -6; }
+  } else {
+    const hw = 18, hh = 12;
+    if (bird.y + 20 > GROUND_Y) die();
+    else for (const p of pipes) {
+      if (bird.x + hw > p.x && bird.x - hw < p.x + PW && (bird.y - hh < p.gapY - p.gap / 2 || bird.y + hh > p.gapY + p.gap / 2)) { die(); break; }
+    }
+  }
+  pipes = pipes.filter(p => p.x + PW > -20);
+  coins = coins.filter(c => c.x > -20);
+  updateParts(dt);
+}
+
+function draw() {
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  ctx.save();
+  if (shake > 0) ctx.translate(rand(-5, 5) * (shake / 320), rand(-5, 5) * (shake / 320));
+  drawBackground();
+  for (const p of pipes) {
+    drawBuilding(p.x, 0, PW, p.gapY - p.gap / 2, p, true);
+    drawBuilding(p.x, p.gapY + p.gap / 2, PW, GROUND_Y - (p.gapY + p.gap / 2), p, false);
+  }
+  for (const c of coins) drawCoin(c);
+  const blink = invincible > 0 && Math.floor(tAll / 90) % 2 === 0;
+  ctx.save(); ctx.translate(bird.x, bird.y); ctx.rotate(bird.rot);
+  // في القائمة الرسمة تظهر في المعاينة فقط (لتجنب التكرار)
+  if (!blink && state !== 'ready') drawTuk(ctx, skin(), state === 'play', tAll, wheelRot);
+  if (invincible > 0) {
+    ctx.strokeStyle = 'rgba(80,220,255,.85)'; ctx.lineWidth = 2.5; ctx.shadowColor = '#4de1ff'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(0, 0, 33, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+  drawParts();
+  ctx.restore();
+}
+
+const pv = $('tukPreview'), pctx = pv.getContext('2d');
+function drawPreview() {
+  if (state !== 'ready' || curScreen !== 'start') return;
+  pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, pv.width, pv.height);
+  pctx.save(); pctx.translate(pv.width / 2 - 6, pv.height / 2 + Math.sin(tAll / 300) * 6); pctx.scale(3.2, 3.2); pctx.rotate(-0.08);
+  drawTuk(pctx, skin(), true, tAll, wheelRot); pctx.restore();
+}
+
+let lastT = 0;
+function loop(t) {
+  const dt = Math.min((t - lastT) / 16.667 || 1, 2.5); lastT = t;
+  update(dt); draw(); drawPreview();
+  requestAnimationFrame(loop);
+}
+
+/* ===================== التحكم ===================== */
+// المس/انقر على الكانفاس فقط (الأزرار خارج الكانفاس فلا تسبب قفزاً)
+cv.addEventListener('pointerdown', e => { e.preventDefault(); ensureAudio(); jump(); });
+window.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (state === 'play') jump(); } });
+document.addEventListener('touchmove', e => { if (!e.target.closest('.overlay')) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+$('startBtn').addEventListener('click', tryStart);
+$('restartBtn').addEventListener('click', tryStart);
+$('menuBtn').addEventListener('click', goMenu);
+$('adBtn').addEventListener('click', watchAdToContinue);
+$('claimBtn').addEventListener('click', () => claim(1));
+$('doubleBtn').addEventListener('click', watchAdToDouble);
+$('refuelBtn').addEventListener('click', watchAdToRefuel);
+$('waitBtn').addEventListener('click', goMenu);
+
+/* ===================== تشغيل ===================== */
+checkInvitee(); syncInvites();
+resize(); setHud(); updateBalance(); refreshFuel(); renderFuel(); showScreen('start');
+// 📅 فتح نافذة المكافأة اليومية تلقائياً لو لسه ما اتاخدتش النهارده
+setTimeout(() => { if (curScreen === 'start' && !streakInfo().claimed) { renderStreak(); showScreen('streak'); } }, 500);
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
