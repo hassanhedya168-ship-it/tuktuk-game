@@ -8,6 +8,8 @@
 
 <!-- مكتبة تليجرام الرسمية للتطبيقات المصغرة -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- 📢 Monetag SDK (بعد مكتبة تليجرام حسب توصية Monetag) — منسوخ كما هو من لوحة Monetag (التطبيق tuktuk_eg_2026_bot) -->
+<script src='//libtl.com/sdk.js' data-zone='12415873' data-sdk='show_12415873'></script>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;900&display=swap" rel="stylesheet">
 
 <style>
@@ -267,6 +269,14 @@
     <button class="btn btn-sec" id="waitBtn" type="button">⏳ هستنى شوية</button>
   </div></div>
 </div>
+<div id="popupAsk" style="display:none;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:20px">
+  <div class="panel" style="max-width:340px;text-align:center;display:flex;flex-direction:column;gap:10px;background:rgba(10,18,56,.97)">
+    <div style="font-weight:900;font-size:18px">⚠️ الإعلان الأساسي مش متاح</div>
+    <div class="sub">تقدر تاخد مكافأتك بإعلان بديل. هيفتح صفحة إعلانية، زورها وارجع للعبة واستنى ثواني لحد ما المكافأة تتأكد.</div>
+    <button class="btn btn-ad" id="popupGoBtn" type="button">🎁 افتح الإعلان البديل</button>
+    <button class="btn btn-sec" id="popupNoBtn" type="button">إلغاء</button>
+  </div>
+</div>
 <div id="pushBanner"><b id="pushT"></b><span id="pushX"></span></div>
 <div id="toast"></div>
 
@@ -278,31 +288,15 @@
    ⚙️ الإعدادات — عدّل من هنا
    ===================================================================== */
 
-// 📢 ضع هنا رقم الـ Zone ID الخاص بإعلان Monetag (Rewarded Interstitial)
-// مثال: const MONETAG_ZONE_ID = '1234567';
-// - لو تركته فارغاً '' تعمل اللعبة بوضع تجريبي (Fallback): كل المكافآت تُمنح فوراً بدون إعلان.
-// - الكود يحمّل مكتبة Monetag تلقائياً: <script src="https://libtl.com/sdk.js" data-zone="ZONE_ID" data-sdk="show_ZONE_ID">
-// - لو لوحة Monetag أعطتك سكريبت بشكل مختلف، عدّل دالة loadMonetag() ودالة runAd() بالأسفل.
-const MONETAG_ZONE_ID = '';
-
-// 📢 الأنواع الثلاثة من Monetag (كلها اختيارية ما عدا الأول):
-// 1) MONETAG_ZONE_ID        ← Rewarded Interstitial (الأساسي — كل أزرار المكافآت).
-// 2) MONETAG_POPUP_ZONE_ID  ← Rewarded Popup (بديل لو الأول فشل). اتركه '' لو نفس الـ Zone ID الأساسي، أو اكتب Zone منفصل لو لوحتك أعطتك واحد.
-// 3) MONETAG_INAPP_ZONE_ID  ← In-App Interstitial (بين الأدوار). اتركه '' لو نفس الـ Zone ID الأساسي.
-const MONETAG_POPUP_ZONE_ID = '';
-const MONETAG_INAPP_ZONE_ID = '';
+// 📢 Monetag: الـ Zone ID = 12415873 (نفس رقم سطر الـ SDK في <head> أعلى الملف، ونفس الأكواد الثلاثة في قسم "أكواد Monetag" بالأسفل).
+// - لو تركت MONETAG_ZONE_ID فارغاً '' تعمل اللعبة بوضع تجريبي (Fallback): كل المكافآت تُمنح فوراً بدون إعلان.
+// - لو غيّرت الـ Zone ID لازم تغيّره في 3 أماكن: سطر الـ SDK في <head>، وهنا، ودوال monetagRewarded/monetagPopup/monetagInApp بالأسفل.
+const MONETAG_ZONE_ID = '12415873';
 const USE_POPUP_FALLBACK = true;   // لو الإعلان الأساسي فشل ← جرّب Rewarded Popup قبل ما تعتذر للاعب
 
-// 🛑 إعدادات In-App Interstitial (الحد الأقصى عشان ما يزعجش اللاعب). حسب وثائق Monetag بيظهر تلقائياً حسب الإعدادات دي:
+// 🛑 In-App Interstitial: يبدأ مرة واحدة فقط بعد ما اللاعب يخلّص هذا العدد من الأدوار (وهو على شاشة الخسارة)
 const INAPP_ENABLED = true;
-const INAPP_AFTER_RUNS = 2;        // ما يبدأ إلا بعد ما اللاعب يخلّص دورين (يتفعّل وهو على شاشة الخسارة)
-const INAPP_SETTINGS = {
-  frequency: 2,    // أقصى عدد إعلانات خلال فترة capping
-  capping: 0.5,    // الفترة بالساعات (0.5 = 30 دقيقة)
-  interval: 90,    // أقل فاصل بين إعلانين بالثواني
-  timeout: 20,     // انتظار بالثواني قبل أول إعلان
-  everyPage: false
-};
+const INAPP_AFTER_RUNS = 2;
 
 // 📻 راديو التوك توك — 5 مسارات
 // 🎵 استبدل كل رابط url برابط MP3 مباشر الخاص بك، واكتب الاسم في name. (الروابط الحالية تجريبية فقط)
@@ -320,7 +314,7 @@ const FUEL_REGEN_MIN = 20;     // كل كام دقيقة تتعوض وحدة ب�
 
 // 👥 نظام الدعوات (Referral)
 // ✏️ اكتب اسم البوت بتاعك بدون @ (مثال: 'TukTukFlyBot')
-const BOT_USERNAME = 'YOUR_BOT_USERNAME';
+const BOT_USERNAME = 'tuktuk_eg_2026_bot';
 // ✏️ لو عملت Mini App بـ Direct Link من BotFather اكتب الـ Short Name هنا (مثال: 'play').
 //    ساعتها الرابط هيبقى t.me/BOT/APP?startapp=ref_ID وده اللي بيفتح اللعبة مباشرة ويوصّل كود الدعوة للصديق.
 //    لو تركته فارغاً هيستخدم الشكل t.me/BOT?start=ref_ID (البوت لازم يستقبل الكود ويفتح اللعبة).
@@ -332,7 +326,7 @@ const REF_WELCOME = 50;    // هدية الصديق المدعو عند أول �
 //    POST REFERRAL_API  {inviter, invitee} ← يسجّل الدعوة عند دخول الصديق
 const REFERRAL_API = '';
 // 🧪 وضع التجربة: يظهر زر "محاكاة نجاح دعوة" داخل النافذة. اجعله false قبل النشر!
-const REFERRAL_DEMO = true;
+const REFERRAL_DEMO = false;
 
 // 🎬 الاستكمال بعد الخسارة: أقصى عدد مرات في الدور الواحد
 const MAX_CONTINUES = 2;
@@ -361,7 +355,7 @@ const QUESTS = [
 // 🍀 ساعة الحظ: كل يوم في الساعة دي (بتوقيت جهاز اللاعب) أرباح الإعلانات بتتضاعف أكتر (×HAPPY_MULT) لمدة ساعة
 const HAPPY_HOUR_START = 20;   // 20 = 8 مساءً
 const HAPPY_MULT = 2;
-const NOTIF_DEMO = true;       // 🧪 يظهر زر تفعيل ساعة الحظ للتجربة — اجعله false قبل النشر
+const NOTIF_DEMO = false;       // 🧪 يظهر زر تفعيل ساعة الحظ للتجربة — اجعله false قبل النشر
 
 // 🔔 نماذج رسائل البوت (محاكاة). لإرسالها فعلياً لازم خادم/بوت يستخدم Bot API (sendMessage). {name} و{score} بيتبدّلوا.
 const NOTIFS = [
@@ -518,22 +512,35 @@ updateRadioBtn();
 
 /* ===================== إعلانات Monetag ===================== */
 let adBusy = false;
-const ZONE_POPUP = MONETAG_POPUP_ZONE_ID || MONETAG_ZONE_ID;
-const ZONE_INAPP = MONETAG_INAPP_ZONE_ID || MONETAG_ZONE_ID;
-function loadMonetag() {
-  // 📢 تحميل مكتبة Monetag لكل Zone ID مختلف (مرة واحدة لكل رقم)
-  const ids = [MONETAG_ZONE_ID, ZONE_POPUP, ZONE_INAPP].filter((v, i, a) => v && a.indexOf(v) === i);
-  ids.forEach(id => {
-    const sc = document.createElement('script');
-    sc.src = 'https://libtl.com/sdk.js';
-    sc.dataset.zone = id;               // ← Zone ID
-    sc.dataset.sdk = 'show_' + id;      // ← اسم دالة العرض
-    document.head.appendChild(sc);
+
+/* ---------- أكواد Monetag (حسب لوحة Monetag، Zone ID = 12415873) ---------- */
+// مكتوبة بنصها الأصلي، وكل واحدة بترجّع Promise. المكافأة الفعلية بتتنفّذ في runAd() عند اكتمال الإعلان (بدل alert في مثال Monetag).
+
+// Rewarded interstitial
+// حسب شرح Monetag: preload الأول ثم show بنفس الـ ymid (معرّف فريد للعملية — بيظهر في الـ postback لو فعّلته)
+function monetagRewarded(ymid) {
+  return show_12415873({ type: 'preload', ymid: ymid }).then(() => show_12415873({ ymid: ymid }));
+}
+
+// Rewarded Popup — حسب شرح Monetag: show_ID({ type: 'pop', ymid }) ولازم يتنادى مباشرة من ضغطة لاعب (click)
+// الـ Promise بيرجّع reward_event_type (valued / non_valued) بعد ما Monetag يتأكد، ولو ما اتأكدش بيرفض (reject)
+function monetagPopup(ymid) { return show_12415873({ type: 'pop', ymid: ymid }); }
+
+// In-App Interstitial (الإعدادات زي لوحة Monetag بالظبط)
+function monetagInApp() {
+  return show_12415873({
+    type: 'inApp',
+    inAppSettings: {
+      frequency: 2,     // أقصى عدد إعلانات في الجلسة الواحدة
+      capping: 0.1,     // مدة الجلسة بالساعات (0.1 = 6 دقايق)
+      interval: 30,     // الفاصل بين الإعلانين بالثواني
+      timeout: 5,       // ثواني بعد تحميل الصفحة قبل ما يقدر يظهر أي إعلان
+      everyPage: false  // الجلسة تكمّل ولا تتصفّر مع كل انتقال
+    }
   });
 }
-loadMonetag();
 
-// الدالة المركزية لكل الإعلانات: تعرض إعلان المكافأة، وعند إتمام المشاهدة فقط تنفّذ onReward
+// الدالة المركزية لكل الأزرار: تعرض إعلان المكافأة، وعند إتمام المشاهدة فقط تنفّذ onReward
 function runAd(onReward) {
   if (adBusy) return;
   adBusy = true;
@@ -547,30 +554,49 @@ function runAd(onReward) {
   // وضع تجريبي (Fallback): لم يتم ضبط Zone ID ← امنح المكافأة فوراً
   if (!MONETAG_ZONE_ID) { end(true); return; }
 
-  // 2) Rewarded Popup كبديل: يُستدعى بالصيغة show_ID('pop')
+  const NOT_DONE = 'لازم تكمّل الإعلان لحد الآخر عشان تاخد المكافأة';
+  // الـ Promise بيتحقق (resolve) حتى لو اللاعب قفل الإعلان بدري، فالمكافأة بتتمنح فقط لما reward_event_type === 'valued'
+  const isValued = r => !!r && r.reward_event_type === 'valued';
+
+  // البديل: Rewarded Popup. حسب Monetag لازم يتفتح من ضغطة مباشرة، فبنطلب من اللاعب يضغط زر جديد (مش بنفتحه أوتوماتيك)
   const tryPopup = () => {
-    const pop = window['show_' + ZONE_POPUP];
-    if (!USE_POPUP_FALLBACK || typeof pop !== 'function') { end(false, 'تعذّر عرض الإعلان حالياً'); return; }
-    try { Promise.resolve(pop('pop')).then(() => end(true)).catch(() => end(false, 'مفيش إعلان متاح دلوقتي، جرّب بعد شوية')); }
-    catch (e) { end(false); }
+    if (!USE_POPUP_FALLBACK) { end(false, 'تعذّر عرض الإعلان حالياً'); return; }
+    popupPending = end; $('popupAsk').style.display = 'flex';
   };
 
-  // 1) Rewarded Interstitial (الأساسي): show_ID()
-  const show = window['show_' + MONETAG_ZONE_ID];
-  if (typeof show !== 'function') { tryPopup(); return; }
-  try { Promise.resolve(show()).then(() => end(true)).catch(tryPopup); }   // لو فشل ← نجرّب الـ Popup
-  catch (e) { tryPopup(); }
+  // الأساسي: Rewarded Interstitial. لو فشل (reject) أو الـ SDK لسه ما اتحمّلش ← نجرّب Rewarded Popup
+  const ymid = 'tuk_' + myId() + '_' + Date.now();
+  try {
+    monetagRewarded(ymid).then(
+      r => { if (isValued(r)) end(true); else end(false, NOT_DONE); },
+      tryPopup);
+  } catch (e) { tryPopup(); }
 }
 
-// 3) In-App Interstitial: بيشتغل تلقائياً من Monetag بالحدود في INAPP_SETTINGS. بنشغّله مرة واحدة فقط من شاشة الخسارة (مش أثناء اللعب)
+// In-App Interstitial: بيشتغل تلقائياً من Monetag بالإعدادات أعلاه. حسب شرح Monetag النداء المتكرر بيتجاهل، فبننادي عليه مرة واحدة فقط (بعد دورين، من شاشة الخسارة).
+// ملاحظة: بعد ما يبدأ، Monetag هو اللي بيحدد توقيت الإعلانات (ممكن تظهر أثناء اللعب).
 let runsDone = 0, inAppStarted = false;
 function maybeStartInApp() {
   runsDone++;
-  if (!INAPP_ENABLED || inAppStarted || !ZONE_INAPP || runsDone < INAPP_AFTER_RUNS) return;
-  const fn = window['show_' + ZONE_INAPP];
-  if (typeof fn !== 'function') return;
-  try { Promise.resolve(fn({ type: 'inApp', inAppSettings: INAPP_SETTINGS })).catch(() => {}); inAppStarted = true; } catch (e) {}
+  if (!INAPP_ENABLED || inAppStarted || !MONETAG_ZONE_ID || runsDone < INAPP_AFTER_RUNS) return;
+  try { Promise.resolve(monetagInApp()).catch(() => {}); inAppStarted = true; } catch (e) {}
 }
+// نافذة الإعلان البديل (Rewarded Popup): الضغطة هنا هي الضغطة المباشرة اللي Monetag بيطلبها
+let popupPending = null, popCount = 0;
+$('popupNoBtn').addEventListener('click', () => {
+  $('popupAsk').style.display = 'none'; const f = popupPending; popupPending = null; if (f) f(false, 'تم الإلغاء');
+});
+$('popupGoBtn').addEventListener('click', () => {
+  $('popupAsk').style.display = 'none'; const f = popupPending; popupPending = null; if (!f) return;
+  const ymid = 'tuk_' + myId() + '_pop_' + (++popCount) + '_' + Date.now();   // معرّف فريد لكل مرة
+  toast('⏳ جاري التحقق من الإعلان...');
+  try {
+    monetagPopup(ymid).then(
+      r => { if (r && r.reward_event_type === 'valued') f(true); else f(false, 'لازم تزور صفحة الإعلان عشان تاخد المكافأة'); },
+      () => f(false, 'ما قدرناش نتأكد إنك شفت الإعلان، جرّب تاني'));
+  } catch (e) { f(false, 'الإعلان لسه بيتحمّل، جرّب بعد ثواني'); }
+});
+
 // ربط كل زر إعلان بدالته
 function watchAdToContinue() { runAd(continueRun); }                 // 🎬 أكمل الدور
 function watchAdToDouble()   { runAd(() => claim(2 * adMult())); }              // 🎬 ضاعف الأرباح 2x
